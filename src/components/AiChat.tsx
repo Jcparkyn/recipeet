@@ -1,4 +1,5 @@
 import { createSignal, createMemo, createEffect, Show, For, onCleanup, onMount, type JSX } from 'solid-js';
+import { useNavigate } from '@solidjs/router';
 import { RealtimeSession } from '@openai/agents/realtime';
 import type { RealtimeItem } from '@openai/agents/realtime';
 import { recipes, getProgress, updateProgress, settings } from '@/lib/storage';
@@ -74,6 +75,7 @@ interface DisplayMessage {
 }
 
 export default function AiChat(props: AiChatProps) {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = createSignal(false);
   const [input, setInput] = createSignal('');
   const [isConnecting, setIsConnecting] = createSignal(false);
@@ -174,6 +176,9 @@ export default function AiChat(props: AiChatProps) {
           },
           goToSection(sectionIndex) {
             updateProgress(props.recipeId, (pp) => { pp.currentCookingSection = sectionIndex; });
+            if (!props.isCookMode) {
+              navigate(`/recipe/${props.recipeId}/cook`);
+            }
           },
           getProgress() {
             const cp = getProgress(props.recipeId);

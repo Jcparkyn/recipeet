@@ -99,7 +99,7 @@ export function createRecipeAgent(
 
     tool({
       name: 'go_to_section',
-      description: 'Navigate to a specific section.',
+      description: 'Navigate to a specific section by zero-based index. The first section is 0.',
       parameters: z.object({
         sectionIndex: z.number().int().min(0).describe('Zero-based index of the section'),
       }),
