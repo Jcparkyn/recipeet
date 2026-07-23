@@ -12,7 +12,7 @@ export interface RecipeParser {
   parse(text: string, settings: LLMSettings): Promise<ParseResult>;
 }
 
-const ING_MARKER = /\[\[ing:(\d+)\]\]/g;
+const ING_MARKER = /\[\[ing:([a-z][a-z0-9-]*)\]\]/g;
 
 const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text, extract structured recipe data.
 
@@ -23,14 +23,16 @@ Structure:
 - Split into separate steps aggressively. A step may contain multiple ingredient actions (add, stir, mix, measure) but at most ONE timed cooking/waiting section. Whenever the source describes a cooking action (cook, simmer, fry, boil, bake, roast, sauté, rest, etc.) followed by another cooking action with different timing, split them into different steps. Example: "add [[ing:0]], cook for 2 min, add [[ing:1]], cook for 4 min" must be TWO steps — the first ending at "2 min", the second starting with "add [[ing:1]]". Conversely, "fry [[ing:0]] for 3 min, then set aside" is a single step because there is only one cooking section.
 - Give each step a 1-2 word "label" that captures the essence of the step (e.g. "Prep veg", "Sauté", "Simmer", "Season", "Rest meat"). This is a short label, not a sentence.
 - As a rough guideline, sections should each have around 2-4 steps. More steps is okay if they're very short, and one step is okay if it's unrelated to nearby sections.
+- Recipe title should be in Title Case.
 
 Ingredients:
-- Every step instruction must use [[ing:N]] markers where an ingredient is used (N = zero-based index in ingredients[]). Do NOT write the ingredient name or quantity in the instruction text — the [[ing:N]] marker replaces it entirely. Example: "Dice [[ing:0]] into small cubes" not "Dice 2 onions into small cubes".
+- Every ingredient must have a "key" — a unique lowercase shortname using only a-z and hyphens (e.g. "chicken", "olive-oil", "salt"). Derive it from the ingredient name: take the most distinctive word(s), keep it short (1-3 words at most). Keys must be unique within the recipe.
+- Every step instruction must use [[ing:key]] markers where an ingredient is used, referencing the ingredient's key. Do NOT write the ingredient name or quantity in the instruction text — the [[ing:key]] marker replaces it entirely. Example: "Dice [[ing:onion]] into small cubes" not "Dice 2 onions into small cubes".
 - Always write ingredient names in lowercase (e.g. "chicken breast", "thai basil").
 - Categorize each ingredient using standard AU grocery store aisle names, title-cased. Examples (not exhaustive): Produce, Dairy, Meat, Pantry, Spices, Bakery, Frozen. You don't have to follow the categories used in the original recipe, which might be a different system.
 - Non-urgent measuring (e.g. "add 1 tsp paprika to sauce") stays inline in the cooking step.
 - Extract preparation notes, substitutions, or special qualities from ingredient text (e.g. "cold, cubed", "peeled and diced", "or margarine"). Include in the "notes" field of each ingredient. Leave empty if none.
-- If an ingredient is used in multiple sections/steps, make multiple entries for that ingredient with the same name.
+- If an ingredient is used in multiple sections/steps, make multiple entries for that ingredient with the same name but distinct keys (e.g. "basil" and "basil-garnish", or more descriptive if helpful).
 - If the recipe contains "either/or" ingredients (e.g. chicken OR pork, parsley OR coriander), they must be put in a separate category heading, e.g. "Protein (choose 1)".
 - If an ingredient has already been cooked or combined in some way in a previous step (e.g. cooked chicken thighs, or a sauce that was already mixed), just refer to it by name rather than an ingredient reference. E.g "slice the cooked chicken thighs into 1cm strips".
 
@@ -72,6 +74,7 @@ function buildInstructions(settings: LLMSettings): string {
 }
 
 const ingredientSchema = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9-]*$/),
   name: z.string().min(1),
   quantity: z.coerce.number().optional(),
   unit: z.string(),
@@ -143,7 +146,7 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
   const warnings: string[] = [];
 
   const ingredients: Ingredient[] = raw.ingredients.map((ing) => ({
-    id: String(nextId++),
+    key: ing.key,
     name: ing.name,
     quantity: (ing.quantity != null && ing.quantity > 0) ? ing.quantity : undefined,
     unit: ing.unit || '',
@@ -188,25 +191,27 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
 
 function parseSegments(
   instruction: string,
-  ingredients: { id: string; name: string }[],
+  ingredients: { key: string; name: string }[],
 ): InstructionSegment[] {
   const segments: InstructionSegment[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   ING_MARKER.lastIndex = 0;
 
+  const keyMap = new Map(ingredients.map((ing) => [ing.key, ing]));
+
   while ((match = ING_MARKER.exec(instruction)) !== null) {
     if (match.index > lastIndex) {
       segments.push({ type: 'text', text: instruction.slice(lastIndex, match.index) });
     }
 
-    const idx = Number(match[1]);
-    const ing = ingredients[idx];
+    const key = match[1];
+    const ing = keyMap.get(key);
 
     if (ing) {
-      segments.push({ type: 'ingredient', ingredientId: ing.id });
+      segments.push({ type: 'ingredient', ingredientKey: ing.key });
     } else {
-      segments.push({ type: 'text', text: `ingredient ${idx}` });
+      segments.push({ type: 'text', text: `ingredient ${key}` });
     }
 
     lastIndex = match.index + match[0].length;

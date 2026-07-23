@@ -68,7 +68,7 @@ export default function CookingMode() {
   const ingredientLookup = createMemo(() => {
     const map = new Map<string, { name: string; quantity?: number; unit: string }>();
     for (const ing of recipe()?.content.ingredients ?? []) {
-      map.set(ing.id, { name: ing.name, quantity: ing.quantity, unit: ing.unit });
+      map.set(ing.key, { name: ing.name, quantity: ing.quantity, unit: ing.unit });
     }
     return map;
   });
@@ -76,14 +76,14 @@ export default function CookingMode() {
   const targetServings = createMemo(() => progress()?.currentServings ?? 1);
   const originalServings = createMemo(() => recipe()?.content.originalServings ?? 1);
 
-  function toggleIngredient(ingredientId: string) {
+  function toggleIngredient(ingredientKey: string) {
     const p = progress();
     if (!p) return;
     const current = new Set(p.checkedIngredients);
-    if (current.has(ingredientId)) {
-      current.delete(ingredientId);
+    if (current.has(ingredientKey)) {
+      current.delete(ingredientKey);
     } else {
-      current.add(ingredientId);
+      current.add(ingredientKey);
     }
     updateProgress(p.recipeId, (pp) => { pp.checkedIngredients = [...current]; });
   }
@@ -260,15 +260,15 @@ export default function CookingMode() {
                           fallback={step.instruction}
                         >
                            <For each={step.segments}>
-                            {(seg) => {
+                             {(seg) => {
                               if (seg.type === 'text') return seg.text;
-                              const ing = ingredientLookup().get(seg.ingredientId);
+                              const ing = ingredientLookup().get(seg.ingredientKey);
                               const qty = ing?.quantity;
                               const scaled = scaleQuantity(qty, originalServings(), targetServings());
                               const hasQty = qty != null && scaled != null;
                               const segQty = () => hasQty ? toQuantity(qty, ing?.unit ?? '') : undefined;
-                              const isChecked = () => checkedIngredients().has(seg.ingredientId);
-                              const modeKey = seg.ingredientId;
+                              const isChecked = () => checkedIngredients().has(seg.ingredientKey);
+                              const modeKey = seg.ingredientKey;
                               const modeIdx = () => progress()?.ingredientUnitModes[modeKey] ?? 0;
                               const toggled = () => getToggledDisplay(segQty(), ing?.unit ?? '', modeIdx(), ing?.name);
                               const hasToggle = () => toggled().totalModes > 1;
@@ -296,7 +296,7 @@ export default function CookingMode() {
                                   <span
                                     class={styles.ingredientLink}
                                     classList={{ [styles.checked]: isChecked() }}
-                                    onClick={() => toggleIngredient(seg.ingredientId)}
+                                     onClick={() => toggleIngredient(seg.ingredientKey)}
                                   >
                                     {ing?.name ?? ''}
                                   </span>

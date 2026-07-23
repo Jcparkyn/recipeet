@@ -30,7 +30,7 @@ function buildSystemPrompt(recipe: Recipe, currentServings: number): string {
       const scaled = scaleQuantity(i.quantity, recipe.content.originalServings, currentServings);
       const display = scaled != null && i.unit ? `${formatQuantity(scaled)} ${i.unit}` : undefined;
       return {
-        id: i.id,
+        key: i.key,
         name: i.name,
         display,
         category: i.category,

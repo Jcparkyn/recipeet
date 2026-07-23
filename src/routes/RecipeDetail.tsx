@@ -13,7 +13,7 @@ interface GroupedIngredient {
   name: string;
   unit: string;
   quantity?: number;
-  ids: string[];
+  keys: string[];
   notes?: string;
   category?: string;
 }
@@ -108,30 +108,30 @@ export default function RecipeDetail() {
   const grouped = createMemo(() =>
     groupIngredients(recipe.content.ingredients, servings(), recipe.content.originalServings),
   );
-  const allIds = () => recipe.content.ingredients.map((i) => i.id);
+  const allKeys = () => recipe.content.ingredients.map((i) => i.key);
   const checked = () => new Set(p?.checkedShoppingItems ?? []);
   const checkedCount = () => p?.checkedShoppingItems.length ?? 0;
-  const totalCount = () => allIds().length;
+  const totalCount = () => allKeys().length;
 
-  function toggleItem(id: string) {
+  function toggleItem(key: string) {
     const current = new Set(p?.checkedShoppingItems ?? []);
-    if (current.has(id)) {
-      current.delete(id);
+    if (current.has(key)) {
+      current.delete(key);
     } else {
-      current.add(id);
+      current.add(key);
     }
     updateProgress(recipe.id, (p) => { p.checkedShoppingItems = [...current]; });
   }
 
   function toggleCategory(ingredients: GroupedIngredient[]) {
     const current = new Set(p?.checkedShoppingItems ?? []);
-    const allChecked = ingredients.every((g) => g.ids.every((id) => current.has(id)));
+    const allChecked = ingredients.every((g) => g.keys.every((key) => current.has(key)));
     for (const ing of ingredients) {
-      for (const id of ing.ids) {
+      for (const key of ing.keys) {
         if (allChecked) {
-          current.delete(id);
+          current.delete(key);
         } else {
-          current.add(id);
+          current.add(key);
         }
       }
     }
@@ -239,7 +239,7 @@ export default function RecipeDetail() {
 
           {cats().map((cat) => {
             const allChecked = cat.items.every((item) =>
-              item.ids.every((id) => checked().has(id)),
+              item.keys.every((key) => checked().has(key)),
             );
             return (
               <div class={styles.category}>
@@ -257,11 +257,11 @@ export default function RecipeDetail() {
                 </div>
                 <ul class={styles.ingredientList}>
                   {cat.items.map((item) => {
-                    const itemChecked = item.ids.every((id) => checked().has(id));
-                    const firstId = item.ids[0];
+                    const itemChecked = item.keys.every((key) => checked().has(key));
+                    const firstKey = item.keys[0];
                     const hasQty = item.quantity != null;
                     const qty = () => hasQty ? toQuantity(item.quantity, item.unit) : undefined;
-                    const modeIdx = () => p?.ingredientUnitModes[firstId] ?? 0;
+                    const modeIdx = () => p?.ingredientUnitModes[firstKey] ?? 0;
                     const toggled = () =>
                       getToggledDisplay(qty(), item.unit, modeIdx(), item.name);
                     const hasToggle = () => toggled().totalModes > 1;
@@ -271,7 +271,7 @@ export default function RecipeDetail() {
                           class={styles.checkBtn}
                           classList={{ [styles.checked]: itemChecked }}
                           onClick={() => {
-                            for (const id of item.ids) toggleItem(id);
+                            for (const key of item.keys) toggleItem(key);
                           }}
                           aria-label={item.name}
                         >
@@ -280,7 +280,7 @@ export default function RecipeDetail() {
                         <button
                           class={styles.ingName}
                           onClick={() => {
-                            for (const id of item.ids) toggleItem(id);
+                            for (const key of item.keys) toggleItem(key);
                           }}
                         >
                           {item.name}
@@ -290,16 +290,16 @@ export default function RecipeDetail() {
                           {item.notes && item.notes.length >= 50 && (
                             <span
                               class={
-                                expandedNotes().has(firstId)
+                                expandedNotes().has(firstKey)
                                   ? styles.ingNotes
                                   : styles.ingNotesToggle
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
-                                toggleNotes(firstId);
+                                toggleNotes(firstKey);
                               }}
                             >
-                              {expandedNotes().has(firstId)
+                              {expandedNotes().has(firstKey)
                                 ? item.notes
                                 : 'notes'}
                             </span>
@@ -313,7 +313,7 @@ export default function RecipeDetail() {
                               if (hasToggle()) {
                                 const modes = {
                                   ...(p?.ingredientUnitModes ?? {}),
-                                  [firstId]: modeIdx() + 1,
+                                  [firstKey]: modeIdx() + 1,
                                 };
                                 updateProgress(recipe.id, (p) => { p.ingredientUnitModes = modes; });
                               }
@@ -429,13 +429,13 @@ function groupIngredients(
       } else {
         existing.quantity = existing.quantity ?? scaled;
       }
-      existing.ids.push(ing.id);
+      existing.keys.push(ing.key);
     } else {
       map.set(key, {
         name: ing.name,
         unit: ing.unit,
         quantity: scaled,
-        ids: [ing.id],
+        keys: [ing.key],
         notes: ing.notes,
         category: ing.category,
       });
