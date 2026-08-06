@@ -23,6 +23,13 @@ export interface Recipe {
 
 import type { RealtimeItem } from '@openai/agents/realtime';
 
+export interface ProgressSnapshot {
+  currentServings: number;
+  checkedSteps: string[];
+  checkedIngredients: string[];
+  currentCookingSection: number;
+}
+
 export interface RecipeProgress {
   recipeId: string;
   currentServings: number;
@@ -32,6 +39,7 @@ export interface RecipeProgress {
   currentCookingSection: number;
   ingredientUnitModes: Record<string, number>;
   chatMessages: RealtimeItem[];
+  lastSentProgressSnapshot: string | null;
 }
 
 export interface Ingredient {

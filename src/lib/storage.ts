@@ -19,6 +19,7 @@ function loadJson<T>(key: string, fallback: T): T {
 function migrateProgress(p: RecipeProgress): RecipeProgress {
   if (!p.ingredientUnitModes) p.ingredientUnitModes = {};
   if (!p.chatMessages) p.chatMessages = [];
+  if (p.lastSentProgressSnapshot === undefined) p.lastSentProgressSnapshot = null;
   return p;
 }
 
@@ -63,6 +64,7 @@ export function addRecipe(recipe: Recipe) {
       ingredientUnitModes: {},
       currentCookingSection: 0,
       chatMessages: [],
+      lastSentProgressSnapshot: null,
     });
   }));
   persistRecipes();

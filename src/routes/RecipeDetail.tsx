@@ -400,6 +400,7 @@ export default function RecipeDetail() {
               p.currentCookingSection = 0;
               p.ingredientUnitModes = {};
               p.chatMessages = [];
+              p.lastSentProgressSnapshot = null;
             });
           }}
           onCancel={() => setShowReset(false)}

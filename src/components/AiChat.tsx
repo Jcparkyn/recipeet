@@ -3,7 +3,8 @@ import { useNavigate } from '@solidjs/router';
 import { RealtimeSession } from '@openai/agents/realtime';
 import type { RealtimeItem } from '@openai/agents/realtime';
 import { recipes, getProgress, updateProgress, settings } from '@/lib/storage';
-import { createRecipeAgent } from '@/lib/chat';
+import { createRecipeAgent, buildProgressSnapshot, buildProgressDiff } from '@/lib/chat';
+import type { ProgressSnapshot } from '@/lib/types';
 import upChevronSvg from '/up-chevron.svg';
 import styles from './AiChat.module.css';
 
@@ -86,6 +87,25 @@ export default function AiChat(props: AiChatProps) {
   let messagesEnd!: HTMLDivElement;
   let inputRef!: HTMLInputElement;
   let session: RealtimeSession | null = null;
+
+  function saveProgressSnapshot() {
+    const p = getProgress(props.recipeId);
+    if (!p) return;
+    const snap = buildProgressSnapshot(p);
+    updateProgress(props.recipeId, (pp) => {
+      pp.lastSentProgressSnapshot = JSON.stringify(snap);
+    });
+  }
+
+  function getProgressUpdateText(): string | null {
+    const r = recipe();
+    const p = getProgress(props.recipeId);
+    if (!r || !p) return null;
+    const prev = p.lastSentProgressSnapshot
+      ? (JSON.parse(p.lastSentProgressSnapshot) as ProgressSnapshot)
+      : null;
+    return buildProgressDiff(prev, p, r);
+  }
 
   const recipe = createMemo(() => recipes.find((r) => r.id === props.recipeId));
   const progress = createMemo(() => getProgress(props.recipeId));
@@ -191,6 +211,7 @@ export default function AiChat(props: AiChatProps) {
               checkedIngredients: [],
               ingredientUnitModes: {},
               chatMessages: [],
+              lastSentProgressSnapshot: null,
             };
           },
         },
@@ -232,6 +253,20 @@ export default function AiChat(props: AiChatProps) {
         if (event.type === 'input_audio_buffer.speech_started') {
           console.log('[ai-chat] speech detected');
           setIsUserSpeaking(true);
+
+          const update = getProgressUpdateText();
+          if (update && session) {
+            session.transport.sendEvent({
+              type: 'conversation.item.create',
+              item: {
+                type: 'message',
+                role: 'system',
+                content: [{ type: 'input_text', text: update }],
+              },
+            });
+            console.log('[ai-chat] injected progress update for voice', update);
+            saveProgressSnapshot();
+          }
         } else if (event.type === 'input_audio_buffer.speech_stopped') {
           console.log('[ai-chat] speech ended');
           setIsUserSpeaking(false);
@@ -244,7 +279,7 @@ export default function AiChat(props: AiChatProps) {
 
       setIsConnected(true);
       console.log('[ai-chat] connected');
-      session.mute(!isListening());
+      saveProgressSnapshot();
 
       if (savedMessages.length > 0) {
         session.updateHistory(sanitizeItemsForRestore(savedMessages));
@@ -298,7 +333,21 @@ export default function AiChat(props: AiChatProps) {
     const text = input().trim();
     if (!text || !session) return;
     setInput('');
-    session.sendMessage(text);
+
+    const update = getProgressUpdateText();
+    if (update) {
+      session.sendMessage({
+        type: 'message',
+        role: 'user',
+        content: [
+          { type: 'input_text', text: update },
+          { type: 'input_text', text },
+        ],
+      } as Parameters<typeof session.sendMessage>[0]);
+    } else {
+      session.sendMessage(text);
+    }
+    saveProgressSnapshot();
   }
 
   function toggle() {
