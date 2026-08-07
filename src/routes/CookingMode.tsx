@@ -4,12 +4,14 @@ import { recipes, getProgress, updateProgress } from '@/lib/storage';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
+import { useWakeLock } from '@/lib/wakeLock';
 import styles from './CookingMode.module.css';
 
 export default function CookingMode() {
   const params = useParams();
   const navigate = useNavigate();
   const recipeId = params.id ?? '';
+  useWakeLock();
 
   const recipe = createMemo(() => recipes.find((r) => r.id === recipeId));
   const progress = createMemo(() => getProgress(recipeId));

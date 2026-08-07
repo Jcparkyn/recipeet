@@ -7,6 +7,7 @@ import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import ServingsScaler from '@/components/ServingsScaler';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
+import { useWakeLock } from '@/lib/wakeLock';
 import styles from './RecipeDetail.module.css';
 
 interface GroupedIngredient {
@@ -22,6 +23,7 @@ export default function RecipeDetail() {
   const params = useParams();
   const navigate = useNavigate();
   const recipeId = params.id ?? '';
+  useWakeLock();
   const [showDelete, setShowDelete] = createSignal(false);
   const [showReset, setShowReset] = createSignal(false);
   const [expandedNotes, setExpandedNotes] = createSignal<Set<string>>(new Set());
