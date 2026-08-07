@@ -4,7 +4,7 @@
   --font-heading: 'Lora Variable', Georgia, 'Times New Roman', serif;
   background: var(--bg);
   color: var(--fg);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Lora Variable', Georgia, 'Times New Roman', serif;
   position: relative;
   overflow: hidden;
 }
