@@ -392,7 +392,7 @@ export default function AiChat(props: AiChatProps) {
             <span class={styles.headerTitle}>
               AI Assistant
               <Show when={isConnecting()}>
-                <span style="font-weight: normal; color: #999; margin-left: 8px; font-size: 0.8rem;">
+                <span style="font-weight: normal; color: var(--text-muted); margin-left: 8px; font-size: 0.8rem;">
                   connecting...
                 </span>
               </Show>

@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   padding: 16px 16px 10px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
   gap: 8px;
 }
 
@@ -19,7 +19,7 @@
   font-size: 1.3rem;
   cursor: pointer;
   padding: 4px 8px;
-  color: #2d6a4f;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -32,7 +32,7 @@
 
 .sectionCount {
   font-size: 0.8rem;
-  color: #888;
+  color: var(--text-muted);
   text-align: center;
 }
 
@@ -44,21 +44,21 @@
 
 .progressLabel {
   font-size: 0.7rem;
-  color: #999;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
 .progressBar {
   flex: 1;
   height: 4px;
-  background: #eee;
+  background: var(--surface-muted);
   border-radius: 2px;
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  background: #2d6a4f;
+  background: var(--accent);
   transition: width 0.3s;
 }
 
@@ -84,10 +84,10 @@
 .stepCheck {
   box-sizing: border-box;
   background: transparent;
-  border: 2px solid #ccc;
+  border: 2px solid var(--border);
   border-radius: 3px;
   font-size: 0.8rem;
-  color: #ccc;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0;
   width: 19px;
@@ -101,8 +101,8 @@
 }
 
 .stepCheck.checked {
-  border-color: #2d6a4f;
-  color: #2d6a4f;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .sectionTitle {
@@ -138,10 +138,10 @@
 }
 
 .ingredientLink {
-  color: #2d6a4f;
+  color: var(--accent);
   font-weight: 600;
   cursor: pointer;
-  border-bottom: 1px dashed #2d6a4f;
+  border-bottom: 1px dashed var(--accent);
 }
 
 .ingredientLink:active {
@@ -162,7 +162,7 @@
 }
 
 .unitToggle.hasToggle .unitText {
-  border-bottom: 1px dashed #999;
+  border-bottom: 1px dashed var(--text-muted);
 }
 
 .unitToggle.hasToggle:active {
@@ -171,29 +171,29 @@
 
 .ingredientLink.checked {
   text-decoration: line-through;
-  color: #aaa;
+  color: var(--text-muted);
   border-bottom-color: transparent;
 }
 
 .stepInstruction.done .ingredientLink {
-  color: #aaa;
-  border-bottom-color: #aaa;
+  color: var(--text-muted);
+  border-bottom-color: var(--text-muted);
 }
 
 .stepInstruction.done {
   text-decoration: line-through;
-  color: #aaa;
+  color: var(--text-muted);
 }
 
 .stepInstruction.done .stepLabel {
   text-decoration: line-through;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
 .timeHands {
-  background: #e8f5e9;
-  color: #2d6a4f;
+  background: var(--success-bg);
+  color: var(--accent);
   padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
@@ -203,8 +203,8 @@
 }
 
 .timeWait {
-  background: #fff3e0;
-  color: #e65100;
+  background: var(--warning-bg);
+  color: var(--warning);
   padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
@@ -215,14 +215,14 @@
 
 .stepNotes {
   display: block;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
   margin-top: 4px;
 }
 
 .stepNotesToggle {
   display: block;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
   margin-top: 4px;
   text-decoration: underline;
@@ -232,7 +232,7 @@
 .stepInstruction.done .stepNotes,
 .stepInstruction.done .stepNotesToggle {
   text-decoration: none;
-  color: #bbb;
+  color: var(--text-muted);
 }
 
 .footer {
@@ -240,7 +240,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--border);
 }
 
 .navBar {
@@ -255,7 +255,7 @@
   padding: 0 12px;
   border: none;
   background: none;
-  color: #2d6a4f;
+  color: var(--accent);
   font-size: 1.6rem;
   font-weight: 600;
   cursor: pointer;
@@ -263,7 +263,7 @@
 }
 
 .navBtn.primary {
-  color: #2d6a4f;
+  color: var(--accent);
 }
 
 .navBtn.disabled {
@@ -281,13 +281,13 @@
   height: 8px;
   border-radius: 50%;
   border: none;
-  background: #ddd;
+  background: var(--border);
   cursor: pointer;
   padding: 0;
 }
 
 .dot.active {
-  background: #2d6a4f;
+  background: var(--accent);
   width: 10px;
   height: 10px;
 }
@@ -308,11 +308,11 @@
   font-family: var(--font-heading);
   font-size: 2rem;
   margin: 0 0 8px;
-  color: #2d6a4f;
+  color: var(--accent);
 }
 
 .doneContent p {
-  color: #666;
+  color: var(--text-muted);
   margin: 0 0 20px;
 }
 
@@ -320,8 +320,8 @@
   padding: 12px 32px;
   border: none;
   border-radius: 12px;
-  background: #2d6a4f;
-  color: white;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;

@@ -9,10 +9,10 @@
 .btn {
   width: 36px;
   height: 36px;
-  border: 1px solid #2d6a4f;
+  border: 1px solid var(--accent);
   border-radius: 50%;
-  background: white;
-  color: #2d6a4f;
+  background: var(--surface);
+  color: var(--accent);
   font-size: 1.2rem;
   cursor: pointer;
   display: flex;

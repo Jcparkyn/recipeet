@@ -9,7 +9,7 @@
   display: flex;
   align-items: flex-start;
   padding: 16px 16px 12px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
   gap: 8px;
 }
 
@@ -19,7 +19,7 @@
   font-size: 1.3rem;
   cursor: pointer;
   padding: 4px 8px;
-  color: #2d6a4f;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -46,7 +46,7 @@
   background: none;
   border: none;
   font-size: 0.9rem;
-  color: #bbb;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 2px 4px;
   flex-shrink: 0;
@@ -54,14 +54,14 @@
 }
 
 .editBtn:hover {
-  color: #2d6a4f;
+  color: var(--accent);
 }
 
 .titleInput {
   font-family: var(--font-heading);
   font-size: 1.1rem;
   font-weight: 700;
-  border: 1px solid #2d6a4f;
+  border: 1px solid var(--accent);
   border-radius: 4px;
   padding: 2px 8px;
   margin: 0;
@@ -70,12 +70,12 @@
   box-sizing: border-box;
   line-height: 1.3;
   color: inherit;
-  background: white;
+  background: var(--surface);
 }
 
 .source {
   font-size: 0.75rem;
-  color: #aaa;
+  color: var(--text-muted);
   word-break: break-all;
   text-decoration: underline;
 }
@@ -102,7 +102,7 @@
   font-family: var(--font-heading);
   font-size: 0.85rem;
   font-weight: 600;
-  color: #888;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin: 0 0 10px;
@@ -114,19 +114,19 @@
   flex-direction: column;
   gap: 6px;
   font-size: 0.85rem;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .bar {
   height: 4px;
-  background: #eee;
+  background: var(--surface-muted);
   border-radius: 2px;
   overflow: hidden;
 }
 
 .barFill {
   height: 100%;
-  background: #2d6a4f;
+  background: var(--accent);
   transition: width 0.3s;
 }
 
@@ -145,7 +145,7 @@
 .catTitle {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #666;
+  color: var(--text-muted);
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 0.3px;
@@ -174,10 +174,10 @@
 .checkBtn {
   box-sizing: border-box;
   background: transparent;
-  border: 2px solid #ccc;
+  border: 2px solid var(--border);
   border-radius: 3px;
   font-size: 0.7rem;
-  color: #ccc;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0;
   width: 19px;
@@ -191,8 +191,8 @@
 }
 
 .checkBtn.checked {
-  border-color: #2d6a4f;
-  color: #2d6a4f;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .ingName {
@@ -210,14 +210,14 @@
 
 .ingNotes {
   font-size: 0.75rem;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
   margin-left: 6px;
 }
 
 .ingNotesToggle {
   font-size: 0.75rem;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
   margin-left: 6px;
   text-decoration: underline;
@@ -225,7 +225,7 @@
 }
 
 .ingQty {
-  color: #2d6a4f;
+  color: var(--accent);
   font-weight: 600;
   white-space: nowrap;
   background: none;
@@ -240,7 +240,7 @@
 }
 
 .ingQty.hasToggle .unitText {
-  border-bottom: 1px dashed #999;
+  border-bottom: 1px dashed var(--text-muted);
 }
 
 .ingQty.hasToggle:active {
@@ -270,13 +270,13 @@
 }
 
 .equipmentSize {
-  color: #888;
+  color: var(--text-muted);
   font-weight: 400;
 }
 
 .equipmentNotes {
   font-size: 0.75rem;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
 }
 
@@ -292,7 +292,7 @@
   display: flex;
   gap: 12px;
   padding: 16px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--border);
 }
 
 .btn {
@@ -300,8 +300,8 @@
   padding: 14px;
   border: none;
   border-radius: 12px;
-  background: #2d6a4f;
-  color: white;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -309,18 +309,18 @@
 
 .btnReset {
   padding: 12px 20px;
-  border: 2px solid #ccc;
+  border: 2px solid var(--border);
   border-radius: 12px;
   background: transparent;
-  color: #666;
+  color: var(--text-muted);
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btnReset:hover {
-  border-color: #999;
-  color: #333;
+  border-color: var(--text-muted);
+  color: var(--fg);
 }
 
 

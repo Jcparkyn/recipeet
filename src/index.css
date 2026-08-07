@@ -1,3 +1,29 @@
+:root {
+  /* Core */
+  --bg: #fdfaf3;
+  --fg: #1a1a1a;
+  --accent: #2d6a4f;
+  --surface: #ffffff;
+
+  /* Text & surfaces */
+  --text-muted: #888;
+  --surface-muted: #eee;
+
+  /* Borders */
+  --border: #e0e0e0;
+
+  /* Danger */
+  --danger: #e53935;
+  --danger-dark: #c62828;
+  --danger-bg: #fff3f3;
+  --danger-border: #f5c6c6;
+
+  /* Status */
+  --success-bg: #e8f5e9;
+  --warning: #e65100;
+  --warning-bg: #fff3e0;
+}
+
 html,
 body {
   margin: 0;

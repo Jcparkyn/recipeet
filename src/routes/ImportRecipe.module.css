@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   padding: 16px 16px 12px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
 }
 
 .back {
@@ -17,7 +17,7 @@
   font-size: 1.3rem;
   cursor: pointer;
   padding: 4px 8px;
-  color: #2d6a4f;
+  color: var(--accent);
 }
 
 .title {
@@ -35,7 +35,7 @@
 
 .tabs {
   display: flex;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
 }
 
 .tab {
@@ -45,14 +45,14 @@
   background: none;
   font-size: 0.95rem;
   cursor: pointer;
-  color: #888;
+  color: var(--text-muted);
   border-bottom: 2px solid transparent;
   transition: all 0.15s;
 }
 
 .tab.active {
-  color: #2d6a4f;
-  border-bottom-color: #2d6a4f;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
   font-weight: 600;
 }
 
@@ -72,7 +72,7 @@
 .textarea {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border);
   border-radius: 12px;
   font-family: inherit;
   font-size: 0.95rem;
@@ -83,7 +83,7 @@
 .urlInput {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border);
   border-radius: 12px;
   font-size: 0.95rem;
   box-sizing: border-box;
@@ -93,8 +93,8 @@
   padding: 14px;
   border: none;
   border-radius: 12px;
-  background: #2d6a4f;
-  color: white;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -108,10 +108,10 @@
 .error {
   margin-top: 16px;
   padding: 12px;
-  background: #fff3f3;
-  border: 1px solid #f5c6c6;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
   border-radius: 12px;
-  color: #c62828;
+  color: var(--danger-dark);
   font-size: 0.9rem;
 }
 
@@ -134,8 +134,8 @@
 
 .error button {
   background: none;
-  border: 1px solid #c62828;
-  color: #c62828;
+  border: 1px solid var(--danger-dark);
+  color: var(--danger-dark);
   padding: 4px 12px;
   border-radius: 6px;
   cursor: pointer;

@@ -9,14 +9,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 16px 12px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
 }
 
 .title {
   font-family: var(--font-heading);
   font-size: 1.5rem;
   font-weight: 700;
-  color: #2d6a4f;
+  color: var(--accent);
   margin: 0;
 }
 
@@ -41,7 +41,7 @@
   justify-content: center;
   height: 100%;
   gap: 16px;
-  color: #888;
+  color: var(--text-muted);
   font-size: 1.1rem;
 }
 
@@ -49,8 +49,8 @@
   padding: 12px 24px;
   border: none;
   border-radius: 12px;
-  background: #2d6a4f;
-  color: white;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -70,8 +70,8 @@
   height: 56px;
   border-radius: 50%;
   border: none;
-  background: #2d6a4f;
-  color: white;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 28px;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
