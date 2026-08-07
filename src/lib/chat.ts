@@ -5,7 +5,7 @@ import type { Recipe, RecipeProgress, ProgressSnapshot, Step } from './types';
 import { scaleQuantity, formatQuantity } from './scaling';
 
 export interface ChatTools {
-  setStep: (stepId: string, checked: boolean) => void;
+  setStep: (stepId: string, checked: boolean) => string;
   goToSection: (sectionIndex: number) => void;
   getProgress: () => RecipeProgress;
 }
@@ -186,8 +186,7 @@ export function createRecipeAgent(
         checked: z.boolean().describe('True to mark as done, false to mark as not done'),
       }),
       execute: async ({ stepId, checked }) => {
-        tools.setStep(stepId, checked);
-        return 'Step updated.';
+        return tools.setStep(stepId, checked);
       },
     }),
 

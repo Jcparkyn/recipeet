@@ -187,12 +187,31 @@ export default function AiChat(props: AiChatProps) {
         p,
         {
           setStep(stepId, checked) {
+            const r = recipe();
             const cp = getProgress(props.recipeId);
-            if (!cp) return;
+            if (!r || !cp) return 'Step couldn\'t be updated due to an unexpected error.';
             const current = new Set(cp.checkedSteps);
             if (checked) current.add(stepId);
             else current.delete(stepId);
             updateProgress(props.recipeId, (pp) => { pp.checkedSteps = [...current]; });
+            if (checked && props.isCookMode) {
+              const sectionIndex = r.content.sections.findIndex((s) => s.steps.some((st) => st.id === stepId));
+              const section = r.content.sections[sectionIndex];
+              if (
+                sectionIndex >= 0 &&
+                sectionIndex === cp.currentCookingSection &&
+                section &&
+                section.steps.every((st) => current.has(st.id))
+              ) {
+                const nextIndex = sectionIndex + 1;
+                const nextSection = r.content.sections[nextIndex];
+                if (nextSection) {
+                  updateProgress(props.recipeId, (pp) => { pp.currentCookingSection = nextIndex; });
+                  return `Automatically advanced to section ${nextIndex} ("${nextSection.title}") because all steps in previous section are complete.`;
+                }
+              }
+            }
+            return 'Step updated.';
           },
           goToSection(sectionIndex) {
             updateProgress(props.recipeId, (pp) => { pp.currentCookingSection = sectionIndex; });
