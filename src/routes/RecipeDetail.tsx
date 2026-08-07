@@ -212,7 +212,11 @@ export default function RecipeDetail() {
               </button>
             </div>
           )}
-          {recipe.sourceUrl && <span class={styles.source}>{recipe.sourceUrl}</span>}
+          {recipe.sourceUrl && (
+            <a class={styles.source} href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
+              {recipe.sourceUrl}
+            </a>
+          )}
         </div>
         <button class={styles.deleteBtn} onClick={handleDelete} aria-label="Delete">
           🗑
