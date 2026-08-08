@@ -80,13 +80,15 @@
   text-decoration: underline;
 }
 
-.deleteBtn {
+.menuBtn {
   background: none;
   border: none;
-  font-size: 1.1rem;
+  font-size: 1.4rem;
+  line-height: 1;
   cursor: pointer;
-  padding: 4px;
+  padding: 4px 8px;
   flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .main {

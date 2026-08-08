@@ -14,7 +14,7 @@ export interface RecipeParser {
 
 const ING_MARKER = /\[\[ing:([a-z][a-z0-9-]*)\]\]/g;
 
-const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text, extract structured recipe data.
+export const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text, extract structured recipe data.
 
 Structure:
 - Reorder sections so that long-running background tasks (e.g. preheating oven, bringing water to a boil, marinating) start BEFORE shorter prep sections like chopping and measuring. The goal is that by the time the food is ready to go in, the oven is already hot or the water is already boiling.
@@ -112,7 +112,8 @@ const recipeOutputSchema = z.object({
   leftovers: z.string().optional(),
 });
 
-type RawRecipe = z.infer<typeof recipeOutputSchema>;
+export type RawRecipe = z.infer<typeof recipeOutputSchema>;
+export { recipeOutputSchema };
 
 export class OpenAIParser implements RecipeParser {
   async parse(text: string, settings: LLMSettings): Promise<ParseResult> {
@@ -230,4 +231,8 @@ function parseSegments(
 
 export function getParser(): RecipeParser {
   return new OpenAIParser();
+}
+
+export function transformRawRecipe(raw: RawRecipe): ParseResult {
+  return validateAndTransform(raw);
 }

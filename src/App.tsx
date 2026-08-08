@@ -6,6 +6,7 @@ import ImportRecipe from '@/routes/ImportRecipe';
 import RecipeDetail from '@/routes/RecipeDetail';
 import CookingMode from '@/routes/CookingMode';
 import Settings from '@/routes/Settings';
+import EditRecipe from '@/routes/EditRecipe';
 import RecipeShell from '@/components/RecipeShell';
 
 function ErrorFallback(err: Error, reset: () => void) {
@@ -29,6 +30,7 @@ export default function App() {
             <Route path="/" component={RecipeDetail} />
             <Route path="/cook" component={CookingMode} />
           </Route>
+          <Route path="/recipe/:id/edit" component={EditRecipe} />
         </Router>
       </ErrorBoundary>
     </div>

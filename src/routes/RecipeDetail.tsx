@@ -6,6 +6,7 @@ import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import ServingsScaler from '@/components/ServingsScaler';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import RecipeMenu from '@/components/RecipeMenu';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
 import { useWakeLock } from '@/lib/wakeLock';
 import styles from './RecipeDetail.module.css';
@@ -24,6 +25,7 @@ export default function RecipeDetail() {
   const navigate = useNavigate();
   const recipeId = params.id ?? '';
   useWakeLock();
+  const [showMenu, setShowMenu] = createSignal(false);
   const [showDelete, setShowDelete] = createSignal(false);
   const [showReset, setShowReset] = createSignal(false);
   const [expandedNotes, setExpandedNotes] = createSignal<Set<string>>(new Set());
@@ -104,6 +106,7 @@ export default function RecipeDetail() {
   }
 
   function handleDelete() {
+    setShowMenu(false);
     setShowDelete(true);
   }
 
@@ -218,8 +221,8 @@ export default function RecipeDetail() {
             </a>
           )}
         </div>
-        <button class={styles.deleteBtn} onClick={handleDelete} aria-label="Delete">
-          🗑
+        <button class={styles.menuBtn} onClick={() => setShowMenu(true)} aria-label="Recipe options">
+          ⋯
         </button>
       </header>
 
@@ -379,6 +382,17 @@ export default function RecipeDetail() {
         </Show>
 
       </main>
+
+      {showMenu() && (
+        <RecipeMenu
+          onEdit={() => {
+            setShowMenu(false);
+            navigate(`/recipe/${recipe.id}/edit`);
+          }}
+          onDelete={handleDelete}
+          onClose={() => setShowMenu(false)}
+        />
+      )}
 
       {showDelete() && (
         <ConfirmDialog

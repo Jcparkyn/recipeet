@@ -1,7 +1,6 @@
 .app {
   min-height: 100dvh;
   margin: 0 auto;
-  --font-heading: 'Lora Variable', Georgia, 'Times New Roman', serif;
   background: var(--bg);
   color: var(--fg);
   font-family: 'Lora Variable', Georgia, 'Times New Roman', serif;
