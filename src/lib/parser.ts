@@ -50,6 +50,7 @@ Quantities:
 - Convert fractions to decimals (0.5 not 1/2).
 - Never use 0 as a quantity. If there's no quantity in the recipe, leave quantity null.
 - Do NOT convert units. Return units exactly as they appear in the source text. Use only these unit strings: ml, l, g, kg, oz, lb, cup, tbsp, tsp, floz, pint, quart, gallon. For items without a unit (e.g. eggs, cloves, pinches of salt), use an empty string "".
+- If the source gives BOTH a mass and a volume for the same ingredient (e.g. "1 cup (140 g) flour"), prefer the mass: use the mass value and unit, and record the volume alternative in the "notes" field (e.g. "or 1 cup"). Only deviate if told otherwise (by user or recipe).
 - Always use Celsius for temperatures. If the source uses Fahrenheit, convert to Celsius. Ignore Fahrenheit values entirely.
 - Determine the recipe's measurement standards: "tbspType" is "australian" (tablespoon = 20 ml) or "international" (tablespoon = 15 ml), and "cupType" is "customary" (cup = 240 ml) or "metric" (cup = 250 ml). Assume "australian" and "metric" by default, unless the recipe explicitly states a different standard or the user's instructions say otherwise.
 
