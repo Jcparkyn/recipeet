@@ -226,6 +226,17 @@
   cursor: pointer;
 }
 
+.ingParts {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.qtyStar {
+  margin-left: 2px;
+}
+
 .ingQty {
   color: var(--accent);
   font-weight: 600;

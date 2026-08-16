@@ -16,6 +16,7 @@ interface GroupedIngredient {
   unit: string;
   quantity?: number;
   keys: string[];
+  parts: number[];
   notes?: string;
   category?: string;
 }
@@ -313,6 +314,22 @@ export default function RecipeDetail() {
                                 : 'notes'}
                             </span>
                           )}
+                          {item.parts.length > 1 && (
+                            <span class={styles.ingParts}>
+                              ({item.parts
+                                .map((part) => {
+                                  const partQty = toQuantity(part, item.unit);
+                                  const d = getToggledDisplay(
+                                    partQty,
+                                    item.unit,
+                                    modeIdx(),
+                                    item.name,
+                                  );
+                                  return `${formatQuantity(d.display.quantity)}${d.display.unit}`;
+                                })
+                                .join('+')})
+                            </span>
+                          )}
                         </button>
                         <Show when={hasQty}>
                           <button
@@ -334,6 +351,9 @@ export default function RecipeDetail() {
                               {formatQuantity(toggled().display.quantity)}{' '}
                               {toggled().display.unit}
                             </span>
+                            {item.parts.length > 1 && (
+                              <span class={styles.qtyStar}>*</span>
+                            )}
                           </button>
                         </Show>
                       </li>
@@ -450,6 +470,7 @@ function groupIngredients(
       } else {
         existing.quantity = existing.quantity ?? scaled;
       }
+      if (scaled != null) existing.parts.push(scaled);
       existing.keys.push(ing.key);
     } else {
       map.set(key, {
@@ -457,6 +478,7 @@ function groupIngredients(
         unit: ing.unit,
         quantity: scaled,
         keys: [ing.key],
+        parts: scaled != null ? [scaled] : [],
         notes: ing.notes,
         category: ing.category,
       });
