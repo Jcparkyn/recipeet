@@ -9,7 +9,7 @@ import styles from './ImportRecipe.module.css';
 
 type ImportRequest =
   | { type: 'paste'; content: string }
-  | { type: 'url'; url: string };
+  | { type: 'url'; url: string; instructions?: string };
 
 interface ImportState {
   status: 'idle' | 'fetching' | 'parsing' | 'error';
@@ -23,6 +23,7 @@ export default function ImportRecipe() {
   const [tab, setTab] = createSignal<'paste' | 'url'>('url');
   const [text, setText] = createSignal('');
   const [url, setUrl] = createSignal('');
+  const [instructions, setInstructions] = createSignal('');
 
   const [importState, setImportState] = createStore<ImportState>({
     status: 'idle',
@@ -52,7 +53,7 @@ export default function ImportRecipe() {
       }
 
       const parser = getParser();
-      const parsed = await parser.parse(content, s);
+      const parsed = await parser.parse(content, s, req.type === 'url' ? req.instructions : undefined);
 
       const recipe: Recipe = {
         id: String(Date.now()),
@@ -79,7 +80,7 @@ export default function ImportRecipe() {
   function handleUrl() {
     const u = url().trim();
     if (!u) return;
-    runImport({ type: 'url', url: u });
+    runImport({ type: 'url', url: u, instructions: instructions().trim() || undefined });
   }
 
   const loading = () => importState.status === 'fetching' || importState.status === 'parsing';
@@ -120,6 +121,13 @@ export default function ImportRecipe() {
               placeholder="https://example.com/recipe"
               value={url()}
               onInput={(e) => setUrl(e.currentTarget.value)}
+            />
+            <textarea
+              class={styles.textarea}
+              rows={3}
+              placeholder="Optional: extra instructions for parsing this recipe (e.g. 'metric only', 'skip the blog story')"
+              value={instructions()}
+              onInput={(e) => setInstructions(e.currentTarget.value)}
             />
             <button class={styles.parseBtn} onClick={handleUrl} disabled={loading()}>
               {loading() ? (importState.status === 'fetching' ? 'Fetching...' : 'Parsing...') : 'Fetch & Parse'}

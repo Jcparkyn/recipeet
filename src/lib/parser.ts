@@ -9,7 +9,7 @@ export interface ParseResult {
 }
 
 export interface RecipeParser {
-  parse(text: string, settings: LLMSettings): Promise<ParseResult>;
+  parse(text: string, settings: LLMSettings, instructions?: string): Promise<ParseResult>;
 }
 
 const ING_MARKER = /\[\[ing:([a-z][a-z0-9-]*)\]\]/g;
@@ -67,10 +67,10 @@ Leftovers:
 
 Return only valid JSON, no markdown fences, no extra text.`;
 
-function buildInstructions(settings: LLMSettings): string {
-  const extra = settings.parseInstructions?.trim();
-  if (!extra) return SYSTEM_PROMPT;
-  return `${SYSTEM_PROMPT}\n\nAdditional instructions from the user:\n${extra}`;
+function buildInstructions(settings: LLMSettings, instructions?: string): string {
+  const extras = [settings.parseInstructions, instructions].map((s) => s?.trim()).filter(Boolean);
+  if (extras.length === 0) return SYSTEM_PROMPT;
+  return `${SYSTEM_PROMPT}\n\nAdditional instructions from the user:\n${extras.join('\n\n')}`;
 }
 
 const ingredientSchema = z.object({
@@ -116,7 +116,7 @@ export type RawRecipe = z.infer<typeof recipeOutputSchema>;
 export { recipeOutputSchema };
 
 export class OpenAIParser implements RecipeParser {
-  async parse(text: string, settings: LLMSettings): Promise<ParseResult> {
+  async parse(text: string, settings: LLMSettings, instructions?: string): Promise<ParseResult> {
     const client = new OpenAI({
       apiKey: settings.apiKey,
       baseURL: settings.baseUrl,
@@ -127,7 +127,7 @@ export class OpenAIParser implements RecipeParser {
 
     const agent = new Agent({
       name: 'Recipe Parser',
-      instructions: buildInstructions(settings),
+      instructions: buildInstructions(settings, instructions),
       model,
       outputType: recipeOutputSchema,
     });
