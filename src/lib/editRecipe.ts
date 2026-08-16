@@ -55,6 +55,8 @@ export async function editRecipe(
   const model = await provider.getModel(settings.model);
   const parser = getParser();
 
+  let fetchesRemaining = 4;
+
   const fetchRecipeTool = tool({
     name: 'fetch_recipe',
     description: "Fetch and parse a recipe from a URL that appears in the user's request. Use this to read recipes the user linked to.",
@@ -62,9 +64,13 @@ export async function editRecipe(
       url: z.string().describe("The full URL to fetch, exactly as it appears in the user's request"),
     }),
     execute: async ({ url }) => {
+      if (fetchesRemaining <= 0) {
+        return 'Refused: fetch limit reached. You may not fetch any more URLs.';
+      }
       if (!allowedUrls.has(normalizeUrl(url))) {
         return `Refused: "${url}" was not found in the user's request. Only URLs the user provided may be fetched.`;
       }
+      fetchesRemaining -= 1;
       try {
         const content = await fetchUrlContent(url);
         const parsed = await parser.parse(content, settings);
