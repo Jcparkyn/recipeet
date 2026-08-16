@@ -56,7 +56,7 @@ Quantities:
 
 Equipment:
 - Infer all equipment (vessels, cookware, appliances) that will be needed from reading the steps. Do NOT include hand tools (knives, spoons, spatulas, tongs, whisks, peelers, graters, scissors).
-- Include the size in the name where relevant (e.g. "Large prep bowl", "Medium saucepan", "Small mixing bowl"). For bowls, estimate size based on ingredient volumes: small (~1 cup/250ml), medium (~4 cups/1L), large (~10 cups/2.5L+).
+- Include the size in the name where relevant (e.g. "Large prep bowl", "Medium saucepan", "Small mixing bowl"). For bowls, distinguish by purpose: prep bowls hold prepped/measured ingredients while working and are small (<1L); mixing bowls are where ingredients get combined, sized by the volume being mixed — small mixing bowl ~6L, medium mixing bowl ~9L, large mixing bowl >12L.
 - If more than one of the same item is needed, set the "quantity" field (e.g. 2 for two baking sheets).
 - Include appliances (e.g. "Blender", "Food processor", "Stand mixer"). Omit the oven, stove, or microwave — those are implied.
 - Include colanders, sieves, strainers, rolling pins.
