@@ -131,7 +131,7 @@ export default function ImportRecipe() {
               onInput={(e) => setInstructions(e.currentTarget.value)}
             />
             <button class={styles.parseBtn} onClick={handleUrl} disabled={loading()}>
-              {loading() ? (importState.status === 'fetching' ? 'Fetching...' : 'Parsing...') : 'Fetch & Parse'}
+              {loading() ? (importState.status === 'fetching' ? 'Fetching...' : 'Parsing...') : 'Load Recipe'}
             </button>
           </div>
         ) : (
