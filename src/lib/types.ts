@@ -17,6 +17,7 @@ export interface Recipe {
   id: string;
   content: RecipeContent;
   sourceUrl?: string;
+  rawText?: string;
   createdAt: number;
   updatedAt: number;
 }

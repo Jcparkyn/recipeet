@@ -59,6 +59,7 @@ export default function ImportRecipe() {
         id: String(Date.now()),
         content: parsed.content,
         sourceUrl,
+        rawText: content,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };

@@ -64,6 +64,7 @@ export default function EditRecipe() {
       id: String(Date.now()),
       content,
       sourceUrl: recipe.sourceUrl,
+      rawText: recipe.rawText,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
