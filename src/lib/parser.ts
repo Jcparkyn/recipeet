@@ -60,7 +60,7 @@ Equipment:
 - If more than one of the same item is needed, set the "quantity" field (e.g. 2 for two baking sheets).
 - Include appliances (e.g. "Blender", "Food processor", "Stand mixer"). Omit the oven, stove, or microwave — those are implied.
 - Include colanders, sieves, strainers, rolling pins.
-- Use the "notes" field only if there's something special about the equipment (e.g. "lined with baking paper", "lightly greased").
+- Use the "notes" field to record what each item is used for in this recipe (e.g. "for whipping cream", "for combining the sauce"). Keep it short and specific to this recipe. If there's also something special about the equipment (e.g. "lined with baking paper", "lightly greased"), append it after the usage (e.g. "for roasting; lined with baking paper"). Leave the field empty only if the item's purpose is obvious from its name alone.
 
 Leftovers:
 - Include a "leftovers" field: plain text advice on what to do with leftovers (e.g. how many days it keeps in the fridge, whether it freezes well, how to reheat).
