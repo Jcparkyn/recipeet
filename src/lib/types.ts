@@ -1,6 +1,8 @@
 export interface RecipeContent {
   title: string;
   originalServings: number;
+  tbspType: 'australian' | 'international';
+  cupType: 'customary' | 'metric';
   ingredients: Ingredient[];
   sections: Section[];
   equipment?: Equipment[];

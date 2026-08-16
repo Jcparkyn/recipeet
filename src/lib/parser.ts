@@ -51,6 +51,7 @@ Quantities:
 - Never use 0 as a quantity. If there's no quantity in the recipe, leave quantity null.
 - Do NOT convert units. Return units exactly as they appear in the source text. Use only these unit strings: ml, l, g, kg, oz, lb, cup, tbsp, tsp, floz, pint, quart, gallon. For items without a unit (e.g. eggs, cloves, pinches of salt), use an empty string "".
 - Always use Celsius for temperatures. If the source uses Fahrenheit, convert to Celsius. Ignore Fahrenheit values entirely.
+- Determine the recipe's measurement standards: "tbspType" is "australian" (tablespoon = 20 ml) or "international" (tablespoon = 15 ml), and "cupType" is "customary" (cup = 240 ml) or "metric" (cup = 250 ml). Assume "australian" and "metric" by default, unless the recipe explicitly states a different standard or the user's instructions say otherwise.
 
 Equipment:
 - Infer all equipment (vessels, cookware, appliances) that will be needed from reading the steps. Do NOT include hand tools (knives, spoons, spatulas, tongs, whisks, peelers, graters, scissors).
@@ -106,6 +107,8 @@ const equipmentSchema = z.object({
 const recipeOutputSchema = z.object({
   title: z.string().min(1),
   originalServings: z.coerce.number().positive().optional(),
+  tbspType: z.enum(['australian', 'international']),
+  cupType: z.enum(['customary', 'metric']),
   ingredients: z.array(ingredientSchema).min(1),
   sections: z.array(sectionSchema).min(1),
   equipment: z.array(equipmentSchema).optional(),
@@ -185,7 +188,7 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
   sections.sort((a, b) => a.order - b.order);
 
   return {
-    content: { title: raw.title, originalServings: raw.originalServings ?? 1, ingredients, sections, equipment: equipment.length > 0 ? equipment : undefined, leftovers: raw.leftovers?.trim() || undefined },
+    content: { title: raw.title, originalServings: raw.originalServings ?? 1, tbspType: raw.tbspType ?? 'australian', cupType: raw.cupType ?? 'metric', ingredients, sections, equipment: equipment.length > 0 ? equipment : undefined, leftovers: raw.leftovers?.trim() || undefined },
     warnings: warnings.length > 0 ? warnings : undefined,
   };
 }
