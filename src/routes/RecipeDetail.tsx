@@ -205,16 +205,7 @@ export default function RecipeDetail() {
               onKeyDown={handleTitleKeyDown}
             />
           ) : (
-            <div class={styles.titleRow}>
-              <h1 class={styles.title}>{recipe.content.title}</h1>
-              <button
-                class={styles.editBtn}
-                onClick={startEdit}
-                aria-label="Rename recipe"
-              >
-                ✎
-              </button>
-            </div>
+            <h1 class={styles.title}>{recipe.content.title}</h1>
           )}
           {recipe.sourceUrl && (
             <a class={styles.source} href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -408,6 +399,10 @@ export default function RecipeDetail() {
           onEdit={() => {
             setShowMenu(false);
             navigate(`/recipe/${recipe.id}/edit`);
+          }}
+          onRename={() => {
+            setShowMenu(false);
+            startEdit();
           }}
           onDelete={handleDelete}
           onClose={() => setShowMenu(false)}
