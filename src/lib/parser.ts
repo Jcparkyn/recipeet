@@ -67,6 +67,9 @@ Leftovers:
 - If the source recipe contains leftover/storage information, use it with minimal edits (keep all detail from the recipe).
 - Otherwise, use your judgement based on the ingredients and cooking method to write 1-2 short sentences, and append " (inferred from recipe)" at the end.
 
+Video:
+- If the recipe has a video (e.g. a YouTube or Vimeo link/embed in the markdown), include the full video URL in a "videoUrl" field exactly as it appears in the source. Only one video. If no video is present, omit the field.
+
 Return only valid JSON, no markdown fences, no extra text.`;
 
 function buildInstructions(settings: LLMSettings, instructions?: string): string {
@@ -112,6 +115,7 @@ const recipeOutputSchema = z.object({
   sections: z.array(sectionSchema).min(1),
   equipment: z.array(equipmentSchema).optional(),
   leftovers: z.string().optional(),
+  videoUrl: z.string().optional(),
 });
 
 export type RawRecipe = z.infer<typeof recipeOutputSchema>;
@@ -147,6 +151,9 @@ export class OpenAIParser implements RecipeParser {
 function validateAndTransform(raw: RawRecipe): ParseResult {
   let nextId = 1;
   const warnings: string[] = [];
+
+  const videoUrl = raw.videoUrl?.trim();
+  const hasVideoUrl = videoUrl != null && /^https?:\/\//i.test(videoUrl);
 
   const ingredients: Ingredient[] = raw.ingredients.map((ing) => ({
     key: ing.key,
@@ -187,7 +194,7 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
   sections.sort((a, b) => a.order - b.order);
 
   return {
-    content: { title: raw.title, originalServings: raw.originalServings ?? 1, ingredients, sections, equipment: equipment.length > 0 ? equipment : undefined, leftovers: raw.leftovers?.trim() || undefined },
+    content: { title: raw.title, originalServings: raw.originalServings ?? 1, ingredients, sections, equipment: equipment.length > 0 ? equipment : undefined, leftovers: raw.leftovers?.trim() || undefined, videoUrl: hasVideoUrl ? videoUrl : undefined },
     warnings: warnings.length > 0 ? warnings : undefined,
   };
 }

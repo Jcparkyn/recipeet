@@ -5,6 +5,7 @@ export interface RecipeContent {
   sections: Section[];
   equipment?: Equipment[];
   leftovers?: string;
+  videoUrl?: string;
 }
 
 export interface Equipment {

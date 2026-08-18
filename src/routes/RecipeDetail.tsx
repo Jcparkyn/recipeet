@@ -5,6 +5,7 @@ import type { Ingredient } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import ServingsScaler from '@/components/ServingsScaler';
+import VideoEmbed from '@/components/VideoEmbed';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import RecipeMenu from '@/components/RecipeMenu';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
@@ -219,6 +220,10 @@ export default function RecipeDetail() {
       </header>
 
       <main class={styles.main}>
+        <Show when={recipe.content.videoUrl}>
+          {(url) => <VideoEmbed url={url()} />}
+        </Show>
+
         <ServingsScaler value={servings()} onChange={setServings} />
 
         <section>
