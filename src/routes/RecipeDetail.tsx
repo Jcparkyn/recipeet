@@ -338,13 +338,13 @@ export default function RecipeDetail() {
                             aria-label="Toggle unit"
                             disabled={!hasToggle()}
                           >
+                            {item.parts.length > 1 && (
+                              <span class={styles.qtyStar}>*</span>
+                            )}
                             <span class={styles.unitText}>
                               {formatQuantity(toggled().display.quantity)}{' '}
                               {toggled().display.unit}
                             </span>
-                            {item.parts.length > 1 && (
-                              <span class={styles.qtyStar}>*</span>
-                            )}
                           </button>
                         </Show>
                       </li>
