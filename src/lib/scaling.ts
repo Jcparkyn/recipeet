@@ -21,6 +21,13 @@ export function scaleQuantityValue(
   };
 }
 
+const quantityFormatter = new Intl.NumberFormat('en-US', {
+  maximumSignificantDigits: 3,
+  useGrouping: false,
+});
+
 export function formatQuantity(qty: number): string {
-  return qty % 1 === 0 ? qty.toFixed(0) : qty.toFixed(2).replace(/0+$/, '');
+  if (!Number.isFinite(qty)) return String(qty);
+  if (qty === 0) return '0';
+  return quantityFormatter.format(qty);
 }
