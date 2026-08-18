@@ -1,10 +1,25 @@
 import type { Quantity } from './types';
 
+export type VolumeUnit =
+  | 'tsp'
+  | 'tbsp_au'
+  | 'tbsp_intl'
+  | 'floz'
+  | 'cup_metric'
+  | 'cup_customary'
+  | 'pint'
+  | 'quart'
+  | 'gallon'
+  | 'ml'
+  | 'l';
+
 const VOLUME_TO_ML: Record<string, number> = {
   tsp: 5,
-  tbsp: 20,
+  tbsp_au: 20,
+  tbsp_intl: 15,
   floz: 30,
-  cup: 250,
+  cup_metric: 250,
+  cup_customary: 240,
   pint: 480,
   quart: 960,
   gallon: 3840,
@@ -184,9 +199,9 @@ export function getAvailableModes(qty: Quantity, density?: number): UnitDisplay[
 
   if (baseMl !== null) {
     let d: UnitDisplay;
-    if (baseMl < VOLUME_TO_ML.tbsp) d = { quantity: baseMl / VOLUME_TO_ML.tsp, unit: 'tsp' };
-    else if (baseMl <= 80) d = { quantity: baseMl / VOLUME_TO_ML.tbsp, unit: 'tbsp' };
-    else d = { quantity: baseMl / VOLUME_TO_ML.cup, unit: 'cup' };
+    if (baseMl < VOLUME_TO_ML.tbsp_au) d = { quantity: baseMl / VOLUME_TO_ML.tsp, unit: 'tsp' };
+    else if (baseMl <= 80) d = { quantity: baseMl / VOLUME_TO_ML.tbsp_au, unit: 'tbsp' };
+    else d = { quantity: baseMl / VOLUME_TO_ML.cup_metric, unit: 'cup' };
     if (qty.kind === 'ml' && baseMl <= 80) {
       // set as default for small quantities
       modes.unshift(d);
