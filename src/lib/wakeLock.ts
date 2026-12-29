@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 /**
  * Keeps the screen awake while the component is mounted by requesting a
@@ -6,7 +6,7 @@ import { onCleanup, onMount } from 'solid-js';
  * again (locks are released by the browser when the page is hidden).
  */
 export function useWakeLock() {
-  onMount(() => {
+  onSettled(() => {
     let sentinel: WakeLockSentinel | null = null;
     let disposed = false;
 
@@ -46,10 +46,10 @@ export function useWakeLock() {
     acquire();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
-    onCleanup(() => {
+    return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       release();
-    });
+    };
   });
 }

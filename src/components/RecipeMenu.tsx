@@ -1,4 +1,4 @@
-import { Portal } from 'solid-js/web';
+import { Portal } from '@solidjs/web';
 import styles from './RecipeMenu.module.css';
 
 interface Props {

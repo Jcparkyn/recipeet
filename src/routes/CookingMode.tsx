@@ -1,5 +1,6 @@
-import { createMemo, createSignal, onMount, Show, For } from 'solid-js';
+import { createMemo, createSignal, onSettled, Show, For } from 'solid-js';
 import { useParams, useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import { recipes, getProgress, updateProgress } from '@/lib/storage';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
@@ -10,11 +11,39 @@ import styles from './CookingMode.module.css';
 export default function CookingMode() {
   const params = useParams();
   const navigate = useNavigate();
-  const recipeId = params.id ?? '';
+  const recipeId = createMemo(() => params.id ?? '');
+  const recipe = createMemo(() => recipes.find((r) => r.id === recipeId()));
+  const progress = createMemo(() => getProgress(recipeId()));
+
+  return (
+    <Show
+      when={recipe() && progress()}
+      fallback={
+        <div class={styles.page}>
+          <p>Recipe not found</p>
+          <button onClick={() => navigate(paths.home())}>Go back</button>
+        </div>
+      }
+    >
+      <CookingModeContent recipeId={recipeId()} />
+    </Show>
+  );
+}
+
+function CookingModeContent(props: { recipeId: string }) {
+  const navigate = useNavigate();
   useWakeLock();
 
-  const recipe = createMemo(() => recipes.find((r) => r.id === recipeId));
-  const progress = createMemo(() => getProgress(recipeId));
+  const recipe = createMemo(() => {
+    const r = recipes.find((item) => item.id === props.recipeId);
+    if (!r) throw new Error('Recipe not found');
+    return r;
+  });
+  const progress = createMemo(() => {
+    const p = getProgress(props.recipeId);
+    if (!p) throw new Error('Progress not found');
+    return p;
+  });
 
   const sections = createMemo(() => recipe()?.content.sections ?? []);
   const currentIdx = createMemo(() => progress()?.currentCookingSection ?? 0);
@@ -79,42 +108,32 @@ export default function CookingMode() {
   const originalServings = createMemo(() => recipe()?.content.originalServings ?? 1);
 
   function toggleIngredient(ingredientKey: string) {
-    const p = progress();
-    if (!p) return;
-    const current = new Set(p.checkedIngredients);
-    if (current.has(ingredientKey)) {
-      current.delete(ingredientKey);
-    } else {
-      current.add(ingredientKey);
-    }
-    updateProgress(p.recipeId, (pp) => { pp.checkedIngredients = [...current]; });
+    updateProgress(props.recipeId, (pp) => {
+      const idx = pp.checkedIngredients.indexOf(ingredientKey);
+      if (idx === -1) pp.checkedIngredients.push(ingredientKey);
+      else pp.checkedIngredients.splice(idx, 1);
+    });
   }
 
   function toggleStep(stepId: string) {
-    const p = progress();
-    if (!p) return;
-    const current = new Set(p.checkedSteps);
-    if (current.has(stepId)) {
-      current.delete(stepId);
-    } else {
-      current.add(stepId);
-    }
-    updateProgress(p.recipeId, (pp) => { pp.checkedSteps = [...current]; });
+    updateProgress(props.recipeId, (pp) => {
+      const idx = pp.checkedSteps.indexOf(stepId);
+      if (idx === -1) pp.checkedSteps.push(stepId);
+      else pp.checkedSteps.splice(idx, 1);
+    });
   }
 
   function toggleSection() {
-    const p = progress();
     const section = currentSection();
-    if (!p || !section) return;
-    const currentSteps = new Set(p.checkedSteps);
-
-    if (sectionChecked()) {
-      for (const step of section.steps) currentSteps.delete(step.id);
-    } else {
-      for (const step of section.steps) currentSteps.add(step.id);
-    }
-
-    updateProgress(p.recipeId, (pp) => { pp.checkedSteps = [...currentSteps]; });
+    if (!section) return;
+    const checking = !sectionChecked();
+    updateProgress(props.recipeId, (pp) => {
+      for (const step of section.steps) {
+        const idx = pp.checkedSteps.indexOf(step.id);
+        if (checking && idx === -1) pp.checkedSteps.push(step.id);
+        else if (!checking && idx !== -1) pp.checkedSteps.splice(idx, 1);
+      }
+    });
   }
 
   function goTo(idx: number) {
@@ -136,52 +155,40 @@ export default function CookingMode() {
     goTo(currentIdx() - 1);
   }
 
-  const r = recipe();
-  const p = progress();
-  if (!r || !p) {
-    return (
-      <div class={styles.page}>
-        <p>Recipe not found</p>
-        <button onClick={() => navigate('/')}>Go back</button>
-      </div>
-    );
-  }
-
   const { setExtras, setCookMode } = useAiChatBottomBar();
 
-  onMount(() => {
-    setCookMode(true);
-    setExtras(
-      <div class={styles.navBar}>
-        <button
-          class={styles.navBtn}
-          classList={{ [styles.disabled]: isFirstSection() }}
-          onClick={prev}
-          disabled={isFirstSection()}
-        >
+  const navBar = (
+    <div class={styles.navBar}>
+      <button
+        class={[styles.navBtn, { [styles.disabled]: isFirstSection() }]}
+        onClick={prev}
+        disabled={isFirstSection()}
+      >
         ❮
-        </button>
-        <div class={styles.dots}>
-          <For each={sections()}>
-            {(_, i) => (
-              <button
-                class={styles.dot}
-                classList={{ [styles.active]: i() === currentIdx() }}
-                onClick={() => goTo(i())}
-                aria-label={`Go to section ${i() + 1}`}
-              />
-            )}
-          </For>
-        </div>
-        <button
-          class={styles.navBtn}
-          classList={{ [styles.primary]: isLastSection() }}
-          onClick={next}
-        >
-          {isLastSection() ? '✓' : '❯'}
-        </button>
-      </div>,
-    );
+      </button>
+      <div class={styles.dots}>
+        <For each={sections()}>
+          {(_, i) => (
+            <button
+              class={[styles.dot, { [styles.active]: i() === currentIdx() }]}
+              onClick={() => goTo(i())}
+              aria-label={`Go to section ${i() + 1}`}
+            />
+          )}
+        </For>
+      </div>
+      <button
+        class={[styles.navBtn, { [styles.primary]: isLastSection() }]}
+        onClick={next}
+      >
+        {isLastSection() ? '✓' : '❯'}
+      </button>
+    </div>
+  );
+
+  onSettled(() => {
+    setCookMode(true);
+    setExtras(navBar);
   });
 
   return (
@@ -189,10 +196,10 @@ export default function CookingMode() {
       <div class={styles.donePage}>
         <div class={styles.doneContent}>
           <h1>Done!</h1>
-          <p>You finished cooking {r.content.title}</p>
+          <p>You finished cooking {recipe().content.title}</p>
           <button
             class={styles.doneBtn}
-            onClick={() => navigate(`/recipe/${r.id}`)}
+            onClick={() => navigate(paths.recipe(recipe().id))}
           >
             Back to recipe
           </button>
@@ -201,7 +208,7 @@ export default function CookingMode() {
     }>
       <div class={styles.page}>
         <header class={styles.header}>
-          <button class={styles.back} onClick={() => navigate(`/recipe/${r.id}`)} aria-label="Back">
+          <button class={styles.back} onClick={() => navigate(paths.recipe(recipe().id))} aria-label="Back">
             ←
           </button>
           <div class={styles.headerCenter}>
@@ -226,8 +233,7 @@ export default function CookingMode() {
           <div>
             <div class={styles.sectionHeader} onClick={toggleSection}>
               <button
-                class={styles.stepCheck}
-                classList={{ [styles.checked]: sectionChecked() }}
+                class={[styles.stepCheck, { [styles.checked]: sectionChecked() }]}
                 aria-label={sectionChecked() ? 'Uncheck section' : 'Check section'}
               >
                 {sectionChecked() ? '✓' : ''}
@@ -243,16 +249,14 @@ export default function CookingMode() {
                   return (
                     <li class={styles.step}>
                       <button
-                        class={styles.stepCheck}
-                        classList={{ [styles.checked]: checked() }}
+                        class={[styles.stepCheck, { [styles.checked]: checked() }]}
                         onClick={() => toggleStep(step.id)}
                         aria-label={checked() ? 'Uncheck' : 'Check'}
                       >
                         {checked() ? '✓' : ''}
                       </button>
                       <span
-                        class={styles.stepInstruction}
-                        classList={{ [styles.done]: checked() }}
+                        class={[styles.stepInstruction, { [styles.done]: checked() }]}
                       >
                         <Show when={step.label}>
                           <strong class={styles.stepLabel}>{step.label}: </strong>
@@ -263,46 +267,55 @@ export default function CookingMode() {
                         >
                            <For each={step.segments}>
                              {(seg) => {
-                              if (seg.type === 'text') return seg.text;
-                              const ing = ingredientLookup().get(seg.ingredientKey);
-                              const qty = ing?.quantity;
-                              const scaled = scaleQuantity(qty, originalServings(), targetServings());
-                              const hasQty = qty != null && scaled != null;
-                              const segQty = () => hasQty ? toQuantity(qty, ing?.unit ?? '') : undefined;
-                              const isChecked = () => checkedIngredients().has(seg.ingredientKey);
-                              const modeKey = seg.ingredientKey;
-                              const modeIdx = () => progress()?.ingredientUnitModes[modeKey] ?? 0;
-                              const toggled = () => getToggledDisplay(segQty(), ing?.unit ?? '', modeIdx(), ing?.name);
-                              const hasToggle = () => toggled().totalModes > 1;
+                              const isText = createMemo(() => seg.type === 'text');
+                              const text = createMemo(() => seg.type === 'text' ? seg.text : '');
+                              const modeKey = createMemo(() => seg.type === 'ingredient' ? seg.ingredientKey : '');
+                              const ing = createMemo(() =>
+                                seg.type === 'ingredient' ? ingredientLookup().get(seg.ingredientKey) : undefined,
+                              );
+                              const hasQty = createMemo(() => {
+                                const qty = ing()?.quantity;
+                                return qty != null && scaleQuantity(qty, originalServings(), targetServings()) != null;
+                              });
+                              const segQty = createMemo(() =>
+                                hasQty() ? toQuantity(ing()?.quantity, ing()?.unit ?? '') : undefined,
+                              );
+                              const isChecked = createMemo(() => checkedIngredients().has(modeKey()));
+                              const modeIdx = createMemo(() => progress()?.ingredientUnitModes[modeKey()] ?? 0);
+                              const toggled = createMemo(() =>
+                                getToggledDisplay(segQty(), ing()?.unit ?? '', modeIdx(), ing()?.name),
+                              );
+                              const hasToggle = createMemo(() => toggled().totalModes > 1);
                               return (
-                                <>
-                                  <Show when={hasQty}>
-                                    <button
-                                      class={styles.unitToggle}
-                                      classList={{ [styles.hasToggle]: hasToggle() }}
-                                      onClick={() => {
-                                        if (hasToggle()) {
-                                          const modes = { ...p.ingredientUnitModes, [modeKey]: modeIdx() + 1 };
-                                          updateProgress(r.id, (pp) => { pp.ingredientUnitModes = modes; });
-                                        }
-                                      }}
-                                      aria-label="Toggle unit"
-                                      disabled={!hasToggle()}
+                                <Show when={!isText()} fallback={text()}>
+                                  <>
+                                    <Show when={hasQty()}>
+                                      <button
+                                        class={[styles.unitToggle, { [styles.hasToggle]: hasToggle() }]}
+                                        onClick={() => {
+                                          if (hasToggle()) {
+                                            updateProgress(recipe().id, (pp) => {
+                                              pp.ingredientUnitModes[modeKey()] = modeIdx() + 1;
+                                            });
+                                          }
+                                        }}
+                                        aria-label="Toggle unit"
+                                        disabled={!hasToggle()}
+                                      >
+                                        <span class={styles.unitText}>
+                                          {formatQuantity(toggled().display.quantity)} {toggled().display.unit}
+                                        </span>
+                                      </button>
+                                    </Show>
+                                    {' '}
+                                    <span
+                                      class={[styles.ingredientLink, { [styles.checked]: isChecked() }]}
+                                       onClick={() => toggleIngredient(modeKey())}
                                     >
-                                      <span class={styles.unitText}>
-                                        {formatQuantity(toggled().display.quantity)} {toggled().display.unit}
-                                      </span>
-                                    </button>
-                                  </Show>
-                                  {' '}
-                                  <span
-                                    class={styles.ingredientLink}
-                                    classList={{ [styles.checked]: isChecked() }}
-                                     onClick={() => toggleIngredient(seg.ingredientKey)}
-                                  >
-                                    {ing?.name ?? ''}
-                                  </span>
-                                </>
+                                      {ing()?.name ?? ''}
+                                    </span>
+                                  </>
+                                </Show>
                               );
                             }}
                           </For>

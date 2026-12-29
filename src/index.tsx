@@ -1,4 +1,4 @@
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import '@fontsource-variable/lora';
 import '@fontsource-variable/lora/wght-italic.css';
 import './index.css';

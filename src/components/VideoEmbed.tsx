@@ -1,3 +1,4 @@
+import { createMemo } from 'solid-js';
 import styles from './VideoEmbed.module.css';
 
 const DIRECT_VIDEO = /\.(mp4|webm|ogg|mov|m4v|ogv)(\?.*)?$/i;
@@ -24,30 +25,26 @@ export function getYoutubeId(url: string): string | null {
 }
 
 export default function VideoEmbed(props: { url: string }) {
-  const url = props.url;
-  const youtubeId = getYoutubeId(url);
+  const youtubeId = createMemo(() => getYoutubeId(props.url));
+  const isDirectVideo = createMemo(() => DIRECT_VIDEO.test(props.url));
 
-  if (youtubeId) {
-    return (
-      <div class={styles.video}>
-        <iframe
-          class={styles.iframe}
-          src={`https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1&playsinline=1&showinfo=0&iv_load_policy=3`}
-          title="Recipe video"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen
-        />
-      </div>
-    );
-  }
-
-  if (DIRECT_VIDEO.test(url)) {
-    return (
-      <div class={styles.video}>
-        <video class={styles.iframe} src={url} controls />
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <>
+      {youtubeId() ? (
+        <div class={styles.video}>
+          <iframe
+            class={styles.iframe}
+            src={`https://www.youtube.com/embed/${youtubeId()}?rel=0&modestbranding=1&playsinline=1&showinfo=0&iv_load_policy=3`}
+            title="Recipe video"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen
+          />
+        </div>
+      ) : isDirectVideo() ? (
+        <div class={styles.video}>
+          <video class={styles.iframe} src={props.url} controls />
+        </div>
+      ) : null}
+    </>
+  );
 }

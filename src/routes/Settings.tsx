@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import { settings, setSettings, clearAll } from '@/lib/storage';
 import type { LLMSettings } from '@/lib/types';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -16,7 +17,7 @@ export default function Settings() {
   return (
     <div class={styles.page}>
       <header class={styles.header}>
-        <button class={styles.back} onClick={() => navigate('/')} aria-label="Back">
+        <button class={styles.back} onClick={() => navigate(paths.home())} aria-label="Back">
           ←
         </button>
         <h1 class={styles.title}>Settings</h1>
@@ -92,7 +93,7 @@ export default function Settings() {
           onConfirm={() => {
             setShowClear(false);
             clearAll();
-            navigate('/');
+            navigate(paths.home());
           }}
           onCancel={() => setShowClear(false)}
         />

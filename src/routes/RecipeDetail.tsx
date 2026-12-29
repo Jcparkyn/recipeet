@@ -1,7 +1,8 @@
-import { createMemo, createSignal, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, onSettled, Show } from 'solid-js';
 import { useParams, useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import { recipes, getProgress, removeRecipe, updateRecipe, updateProgress } from '@/lib/storage';
-import type { Ingredient } from '@/lib/types';
+import type { Ingredient, Recipe } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import ServingsScaler from '@/components/ServingsScaler';
@@ -25,7 +26,27 @@ interface GroupedIngredient {
 export default function RecipeDetail() {
   const params = useParams();
   const navigate = useNavigate();
-  const recipeId = params.id ?? '';
+  const recipeId = createMemo(() => params.id ?? '');
+  const recipe = createMemo(() => recipes.find((x) => x.id === recipeId()));
+
+  return (
+    <Show
+      when={recipe()}
+      fallback={
+        <div class={styles.page}>
+          <p>Recipe not found</p>
+          <button onClick={() => navigate(paths.home())}>Go back</button>
+        </div>
+      }
+    >
+      {(r) => <RecipeDetailContent recipe={r()} recipeId={recipeId()} />}
+    </Show>
+  );
+}
+
+function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
+  const navigate = useNavigate();
+  const recipe = () => props.recipe;
   useWakeLock();
   const [showMenu, setShowMenu] = createSignal(false);
   const [showDelete, setShowDelete] = createSignal(false);
@@ -44,31 +65,20 @@ export default function RecipeDetail() {
     });
   }
 
-  const maybeRecipe = recipes.find((x) => x.id === recipeId);
-  if (!maybeRecipe) {
-    return (
-      <div class={styles.page}>
-        <p>Recipe not found</p>
-        <button onClick={() => navigate('/')}>Go back</button>
-      </div>
-    );
-  }
-  const recipe = maybeRecipe;
-
   const [editing, setEditing] = createSignal(false);
-  const [editValue, setEditValue] = createSignal(recipe.content.title);
+  const [editValue, setEditValue] = createSignal('');
   let titleInputRef!: HTMLInputElement;
 
   function startEdit() {
-    setEditValue(recipe.content.title);
+    setEditValue(recipe().content.title);
     setEditing(true);
     queueMicrotask(() => titleInputRef?.select());
   }
 
   function commitEdit() {
     const newTitle = editValue().trim();
-    if (newTitle && newTitle !== recipe.content.title) {
-      updateRecipe(recipe.id, (r) => { r.content.title = newTitle; });
+    if (newTitle && newTitle !== recipe().content.title) {
+      updateRecipe(recipe().id, (r) => { r.content.title = newTitle; });
     }
     setEditing(false);
   }
@@ -85,15 +95,17 @@ export default function RecipeDetail() {
       cancelEdit();
     }
   }
-  const p = getProgress(recipeId);
-  const servings = () => p?.currentServings ?? recipe.content.originalServings;
 
-  const equipment = () => recipe.content.equipment;
+  const progress = createMemo(() => getProgress(props.recipeId));
+  const servings = () => progress()?.currentServings ?? recipe().content.originalServings;
+
+  const equipment = () => recipe().content.equipment;
 
   const hasProgress = createMemo(() => {
+    const p = progress();
     if (!p) return false;
     return (
-      p.currentServings !== recipe.content.originalServings ||
+      p.currentServings !== recipe().content.originalServings ||
       p.checkedShoppingItems.length > 0 ||
       p.checkedSteps.length > 0 ||
       p.checkedIngredients.length > 0 ||
@@ -104,7 +116,7 @@ export default function RecipeDetail() {
   });
 
   function setServings(n: number) {
-    updateProgress(recipe.id, (p) => { p.currentServings = n; });
+    updateProgress(recipe().id, (p) => { p.currentServings = n; });
   }
 
   function handleDelete() {
@@ -113,36 +125,33 @@ export default function RecipeDetail() {
   }
 
   const grouped = createMemo(() =>
-    groupIngredients(recipe.content.ingredients, servings(), recipe.content.originalServings),
+    groupIngredients(recipe().content.ingredients, servings(), recipe().content.originalServings),
   );
-  const allKeys = () => recipe.content.ingredients.map((i) => i.key);
-  const checked = () => new Set(p?.checkedShoppingItems ?? []);
-  const checkedCount = () => p?.checkedShoppingItems.length ?? 0;
+  const allKeys = () => recipe().content.ingredients.map((i) => i.key);
+  const checked = () => new Set(progress()?.checkedShoppingItems ?? []);
+  const checkedCount = () => progress()?.checkedShoppingItems.length ?? 0;
   const totalCount = () => allKeys().length;
 
   function toggleItem(key: string) {
-    const current = new Set(p?.checkedShoppingItems ?? []);
-    if (current.has(key)) {
-      current.delete(key);
-    } else {
-      current.add(key);
-    }
-    updateProgress(recipe.id, (p) => { p.checkedShoppingItems = [...current]; });
+    updateProgress(recipe().id, (p) => {
+      const idx = p.checkedShoppingItems.indexOf(key);
+      if (idx === -1) p.checkedShoppingItems.push(key);
+      else p.checkedShoppingItems.splice(idx, 1);
+    });
   }
 
   function toggleCategory(ingredients: GroupedIngredient[]) {
-    const current = new Set(p?.checkedShoppingItems ?? []);
-    const allChecked = ingredients.every((g) => g.keys.every((key) => current.has(key)));
-    for (const ing of ingredients) {
-      for (const key of ing.keys) {
-        if (allChecked) {
-          current.delete(key);
-        } else {
-          current.add(key);
+    const allChecked = ingredients.every((g) => g.keys.every((key) => checked().has(key)));
+    const include = !allChecked;
+    updateProgress(recipe().id, (p) => {
+      for (const ing of ingredients) {
+        for (const key of ing.keys) {
+          const idx = p.checkedShoppingItems.indexOf(key);
+          if (include && idx === -1) p.checkedShoppingItems.push(key);
+          else if (!include && idx !== -1) p.checkedShoppingItems.splice(idx, 1);
         }
       }
-    }
-    updateProgress(recipe.id, (p) => { p.checkedShoppingItems = [...current]; });
+    });
   }
 
   const cats = createMemo(() => {
@@ -172,26 +181,28 @@ export default function RecipeDetail() {
 
   const { setExtras, setCookMode } = useAiChatBottomBar();
 
-  onMount(() => {
-    setCookMode(false);
-    setExtras(
-      <>
-        <Show when={hasProgress()}>
-          <button class={styles.btnReset} onClick={() => setShowReset(true)}>
-            Reset
-          </button>
-        </Show>
-        <button class={styles.btn} onClick={() => navigate(`/recipe/${recipe.id}/cook`)}>
-          Start Cooking
+  const extras = (
+    <>
+      <Show when={hasProgress()}>
+        <button class={styles.btnReset} onClick={() => setShowReset(true)}>
+          Reset
         </button>
-      </>,
-    );
+      </Show>
+      <button class={styles.btn} onClick={() => navigate(paths.cook(recipe().id))}>
+        Start Cooking
+      </button>
+    </>
+  );
+
+  onSettled(() => {
+    setCookMode(false);
+    setExtras(extras);
   });
 
   return (
     <div class={styles.page}>
       <header class={styles.header}>
-        <button class={styles.back} onClick={() => navigate('/')} aria-label="Back">
+        <button class={styles.back} onClick={() => navigate(paths.home())} aria-label="Back">
           ←
         </button>
         <div class={styles.headerInfo}>
@@ -206,11 +217,11 @@ export default function RecipeDetail() {
               onKeyDown={handleTitleKeyDown}
             />
           ) : (
-            <h1 class={styles.title}>{recipe.content.title}</h1>
+            <h1 class={styles.title}>{recipe().content.title}</h1>
           )}
-          {recipe.sourceUrl && (
-            <a class={styles.source} href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
-              {recipe.sourceUrl}
+          {recipe().sourceUrl && (
+            <a class={styles.source} href={recipe().sourceUrl} target="_blank" rel="noopener noreferrer">
+              {recipe().sourceUrl}
             </a>
           )}
         </div>
@@ -220,7 +231,7 @@ export default function RecipeDetail() {
       </header>
 
       <main class={styles.main}>
-        <Show when={recipe.content.videoUrl}>
+        <Show when={recipe().content.videoUrl}>
           {(url) => <VideoEmbed url={url()} />}
         </Show>
 
@@ -228,7 +239,7 @@ export default function RecipeDetail() {
 
         <section>
           <h2 class={styles.sectionTitle}>
-            Ingredients ({recipe.content.ingredients.length})
+            Ingredients ({recipe().content.ingredients.length})
           </h2>
 
           <div class={styles.progress}>
@@ -254,8 +265,7 @@ export default function RecipeDetail() {
                   onClick={() => toggleCategory(cat.items)}
                 >
                   <span
-                    class={styles.checkBtn}
-                    classList={{ [styles.checked]: allChecked }}
+                    class={[styles.checkBtn, { [styles.checked]: allChecked }]}
                   >
                     {allChecked ? '✓' : ''}
                   </span>
@@ -267,15 +277,14 @@ export default function RecipeDetail() {
                     const firstKey = item.keys[0];
                     const hasQty = item.quantity != null;
                     const qty = () => hasQty ? toQuantity(item.quantity, item.unit) : undefined;
-                    const modeIdx = () => p?.ingredientUnitModes[firstKey] ?? 0;
+                    const modeIdx = () => progress()?.ingredientUnitModes[firstKey] ?? 0;
                     const toggled = () =>
                       getToggledDisplay(qty(), item.unit, modeIdx(), item.name);
                     const hasToggle = () => toggled().totalModes > 1;
                     return (
                       <li class={styles.ingredient}>
                         <button
-                          class={styles.checkBtn}
-                          classList={{ [styles.checked]: itemChecked }}
+                          class={[styles.checkBtn, { [styles.checked]: itemChecked }]}
                           onClick={() => {
                             for (const key of item.keys) toggleItem(key);
                           }}
@@ -329,15 +338,12 @@ export default function RecipeDetail() {
                         </button>
                         <Show when={hasQty}>
                           <button
-                            class={styles.ingQty}
-                            classList={{ [styles.hasToggle]: hasToggle() }}
+                            class={[styles.ingQty, { [styles.hasToggle]: hasToggle() }]}
                             onClick={() => {
                               if (hasToggle()) {
-                                const modes = {
-                                  ...(p?.ingredientUnitModes ?? {}),
-                                  [firstKey]: modeIdx() + 1,
-                                };
-                                updateProgress(recipe.id, (p) => { p.ingredientUnitModes = modes; });
+                                updateProgress(recipe().id, (p) => {
+                                  p.ingredientUnitModes[firstKey] = modeIdx() + 1;
+                                });
                               }
                             }}
                             aria-label="Toggle unit"
@@ -363,15 +369,14 @@ export default function RecipeDetail() {
 
         <Show when={equipment()}>
           {(eq) => {
-            const items = eq();
-            if (!items) return null;
+            const items = createMemo(eq);
             return (
               <section>
                 <h2 class={styles.sectionTitle}>
-                  Equipment ({items.length})
+                  Equipment ({items().length})
                 </h2>
                 <ul class={styles.equipmentList}>
-                  {items.map((item) => (
+                  {items().map((item) => (
                     <li class={styles.equipmentItem}>
                       <span class={styles.equipmentName}>
                         {item.name}
@@ -388,7 +393,7 @@ export default function RecipeDetail() {
           }}
         </Show>
 
-        <Show when={recipe.content.leftovers}>
+        <Show when={recipe().content.leftovers}>
           {(text) => (
             <section>
               <h2 class={styles.sectionTitle}>Leftovers</h2>
@@ -403,7 +408,7 @@ export default function RecipeDetail() {
         <RecipeMenu
           onEdit={() => {
             setShowMenu(false);
-            navigate(`/recipe/${recipe.id}/edit`);
+            navigate(paths.edit(recipe().id));
           }}
           onRename={() => {
             setShowMenu(false);
@@ -419,8 +424,8 @@ export default function RecipeDetail() {
           message="Delete this recipe?"
           onConfirm={() => {
             setShowDelete(false);
-            removeRecipe(recipe.id);
-            navigate('/');
+            removeRecipe(recipe().id);
+            navigate(paths.home());
           }}
           onCancel={() => setShowDelete(false)}
         />
@@ -432,14 +437,14 @@ export default function RecipeDetail() {
           confirmLabel="Reset"
           onConfirm={() => {
             setShowReset(false);
-            updateProgress(recipe.id, (p) => {
-              p.currentServings = recipe.content.originalServings;
-              p.checkedShoppingItems = [];
-              p.checkedSteps = [];
-              p.checkedIngredients = [];
+            updateProgress(recipe().id, (p) => {
+              p.currentServings = recipe().content.originalServings;
+              p.checkedShoppingItems.length = 0;
+              p.checkedSteps.length = 0;
+              p.checkedIngredients.length = 0;
               p.currentCookingSection = 0;
               p.ingredientUnitModes = {};
-              p.chatMessages = [];
+              p.chatMessages.length = 0;
               p.lastSentProgressSnapshot = null;
             });
           }}

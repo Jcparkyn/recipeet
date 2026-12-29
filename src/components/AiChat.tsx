@@ -1,10 +1,12 @@
-import { createSignal, createMemo, createEffect, Show, For, onCleanup, onMount, type JSX } from 'solid-js';
+import { createSignal, createMemo, createEffect, Show, For, onSettled } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import { RealtimeSession } from '@openai/agents/realtime';
 import type { RealtimeItem } from '@openai/agents/realtime';
 import { recipes, getProgress, updateProgress, settings } from '@/lib/storage';
 import { createRecipeAgent, buildProgressSnapshot, buildProgressDiff } from '@/lib/chat';
-import type { ProgressSnapshot } from '@/lib/types';
+import type { ProgressSnapshot, Recipe, RecipeProgress, LLMSettings } from '@/lib/types';
 import upChevronSvg from '/up-chevron.svg';
 import styles from './AiChat.module.css';
 
@@ -111,6 +113,7 @@ export default function AiChat(props: AiChatProps) {
   const progress = createMemo(() => getProgress(props.recipeId));
   const messages = createMemo(() => progress()?.chatMessages ?? []);
 
+
   const displayMessages = createMemo(() => {
     const items = messages();
     const result: DisplayMessage[] = [];
@@ -126,18 +129,23 @@ export default function AiChat(props: AiChatProps) {
     return result;
   });
 
-  onMount(() => {
+  onSettled(() => {
     void navigator.mediaDevices?.getUserMedia;
+    return () => {
+      disconnectSession();
+    };
   });
 
   function scrollToBottom() {
     messagesEnd?.scrollIntoView({ behavior: 'smooth' });
   }
 
-  createEffect(() => {
-    messages();
-    if (isOpen()) queueMicrotask(scrollToBottom);
-  });
+  createEffect(
+    () => ({ messages: messages(), open: isOpen() }),
+    ({ open }) => {
+      if (open) queueMicrotask(scrollToBottom);
+    },
+  );
 
   async function getEphemeralToken(apiKey: string): Promise<string> {
     const res = await fetch('https://api.openai.com/v1/realtime/client_secrets', {
@@ -166,12 +174,7 @@ export default function AiChat(props: AiChatProps) {
     return data.value;
   }
 
-  async function connectSession() {
-    const r = recipe();
-    const p = progress();
-    const s = settings();
-    if (!r || !p) return;
-
+  async function connectSession(r: Recipe, p: RecipeProgress, s: LLMSettings) {
     if (!s.apiKey) {
       setErrorMsg('Please configure your API key in Settings first.');
       return;
@@ -193,7 +196,11 @@ export default function AiChat(props: AiChatProps) {
             const current = new Set(cp.checkedSteps);
             if (checked) current.add(stepId);
             else current.delete(stepId);
-            updateProgress(props.recipeId, (pp) => { pp.checkedSteps = [...current]; });
+            updateProgress(props.recipeId, (pp) => {
+              const idx = pp.checkedSteps.indexOf(stepId);
+              if (checked && idx === -1) pp.checkedSteps.push(stepId);
+              else if (!checked && idx !== -1) pp.checkedSteps.splice(idx, 1);
+            });
             if (checked && props.isCookMode) {
               const sectionIndex = r.content.sections.findIndex((s) => s.steps.some((st) => st.id === stepId));
               const section = r.content.sections[sectionIndex];
@@ -216,7 +223,7 @@ export default function AiChat(props: AiChatProps) {
           goToSection(sectionIndex) {
             updateProgress(props.recipeId, (pp) => { pp.currentCookingSection = sectionIndex; });
             if (!props.isCookMode) {
-              navigate(`/recipe/${props.recipeId}/cook`);
+              navigate(paths.cook(props.recipeId));
             }
           },
           getProgress() {
@@ -257,7 +264,8 @@ export default function AiChat(props: AiChatProps) {
 
       session.on('history_updated', (history: RealtimeItem[]) => {
         updateProgress(props.recipeId, (pp) => {
-          pp.chatMessages = history;
+          pp.chatMessages.length = 0;
+          pp.chatMessages.push(...history);
         });
         queueMicrotask(scrollToBottom);
       });
@@ -324,21 +332,34 @@ export default function AiChat(props: AiChatProps) {
     setIsConnecting(false);
   }
 
-  createEffect(() => {
-    const open = isOpen();
-    const listening = isListening();
-    if ((open || listening) && !isConnected() && !isConnecting()) {
-      void connectSession();
-    }
-  });
+  createEffect(
+    () => {
+      const open = isOpen();
+      const listening = isListening();
+      const connected = isConnected();
+      const connecting = isConnecting();
+      if ((open || listening) && !connected && !connecting) {
+        const r = recipe();
+        const p = progress();
+        if (r && p) return { recipe: r, progress: p, settings: settings() };
+      }
+      return null;
+    },
+    (toConnect) => {
+      if (toConnect) {
+        void connectSession(toConnect.recipe, toConnect.progress, toConnect.settings);
+      }
+    },
+  );
 
-  createEffect(() => {
-    const connected = isConnected();
-    const muted = !isListening();
-    if (session && connected) {
-      session.mute(muted);
-    }
-  });
+  createEffect(
+    () => ({ connected: isConnected(), muted: !isListening() }),
+    ({ connected, muted }) => {
+      if (session && connected) {
+        session.mute(muted);
+      }
+    },
+  );
 
   function toggleVoice() {
     if (isConnecting()) return;
@@ -380,10 +401,6 @@ export default function AiChat(props: AiChatProps) {
     }
   }
 
-  onCleanup(() => {
-    disconnectSession();
-  });
-
   return (
     <>
       <Show when={isOpen()}>
@@ -405,18 +422,20 @@ export default function AiChat(props: AiChatProps) {
             <For each={displayMessages()}>
               {(msg) => (
                 <div
-                  class={styles.bubble}
-                  classList={{
-                    [styles.user]: msg.role === 'user',
-                    [styles.assistant]: msg.role === 'assistant',
-                  }}
+                  class={[
+                    styles.bubble,
+                    {
+                      [styles.user]: msg.role === 'user',
+                      [styles.assistant]: msg.role === 'assistant',
+                    },
+                  ]}
                 >
                   {msg.text}
                 </div>
               )}
             </For>
             <Show when={isUserSpeaking()}>
-              <div class={styles.bubble} classList={{ [styles.user]: true }}>
+              <div class={[styles.bubble, { [styles.user]: true }]}>
                 <span class={styles.typing}>
                   <span class={styles.dot} />
                   <span class={styles.dot} />
@@ -451,16 +470,17 @@ export default function AiChat(props: AiChatProps) {
       </Show>
       <div class={styles.bottomBar}>
         <button
-          class={styles.chatBtn}
-          classList={{ [styles.active]: isOpen() }}
+          class={[styles.chatBtn, { [styles.active]: isOpen() }]}
           onClick={toggle}
           aria-label="AI Chat"
         >
           <img src={upChevronSvg} width="35" height="35" alt="" />
         </button>
         <button
-          class={styles.voiceBtn}
-          classList={{ [styles.listening]: isListening(), [styles.speaking]: isUserSpeaking() }}
+          class={[
+            styles.voiceBtn,
+            { [styles.listening]: isListening(), [styles.speaking]: isUserSpeaking() },
+          ]}
           onClick={toggleVoice}
           disabled={isConnecting()}
           aria-label={isListening() ? 'Stop listening' : 'Start voice input'}

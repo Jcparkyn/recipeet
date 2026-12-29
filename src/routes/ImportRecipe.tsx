@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
-import { createStore } from 'solid-js/store';
+import { createStore } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import { settings, addRecipe } from '@/lib/storage';
 import { getParser } from '@/lib/parser';
 import { fetchUrlContent } from '@/lib/jina';
@@ -32,7 +33,7 @@ export default function ImportRecipe() {
   });
 
   async function runImport(req: ImportRequest) {
-    setImportState({ status: 'parsing', error: null, errorDismissed: false });
+    setImportState(() => ({ status: 'parsing', error: null, errorDismissed: false }));
 
     try {
       let content: string;
@@ -41,10 +42,10 @@ export default function ImportRecipe() {
       if (req.type === 'paste') {
         content = req.content;
       } else {
-        setImportState('status', 'fetching');
+        setImportState((s) => { s.status = 'fetching'; });
         content = await fetchUrlContent(req.url);
         sourceUrl = req.url;
-        setImportState('status', 'parsing');
+        setImportState((s) => { s.status = 'parsing'; });
       }
 
       const s = settings();
@@ -65,10 +66,10 @@ export default function ImportRecipe() {
       };
 
       addRecipe(recipe);
-      navigate(`/recipe/${recipe.id}`);
+      navigate(paths.recipe(recipe.id));
     } catch (err) {
       console.error('Recipe import failed:', err);
-      setImportState({ status: 'error', error: err });
+      setImportState((s) => { s.status = 'error'; s.error = err; s.errorDismissed = false; });
     }
   }
 
@@ -89,7 +90,7 @@ export default function ImportRecipe() {
   return (
     <div class={styles.page}>
       <header class={styles.header}>
-        <button class={styles.back} onClick={() => navigate('/')} aria-label="Back">
+        <button class={styles.back} onClick={() => navigate(paths.home())} aria-label="Back">
           ←
         </button>
         <h1 class={styles.title}>Add Recipe</h1>
@@ -98,15 +99,13 @@ export default function ImportRecipe() {
 
       <div class={styles.tabs}>
         <button
-          class={styles.tab}
-          classList={{ [styles.active]: tab() === 'url' }}
+          class={[styles.tab, { [styles.active]: tab() === 'url' }]}
           onClick={() => setTab('url')}
         >
           Import URL
         </button>
         <button
-          class={styles.tab}
-          classList={{ [styles.active]: tab() === 'paste' }}
+          class={[styles.tab, { [styles.active]: tab() === 'paste' }]}
           onClick={() => setTab('paste')}
         >
           Paste Text
@@ -152,7 +151,7 @@ export default function ImportRecipe() {
         {importState.error != null && !importState.errorDismissed && (
           <div class={styles.error}>
             <p>{(importState.error as Error).message ?? "Error importing recipe"}</p>
-            <button onClick={() => setImportState('errorDismissed', true)}>Dismiss</button>
+            <button onClick={() => setImportState((s) => { s.errorDismissed = true; })}>Dismiss</button>
           </div>
         )}
       </main>

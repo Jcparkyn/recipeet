@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
+import { paths } from '@/lib/paths';
 import Fuse from 'fuse.js';
 import { recipes } from '@/lib/storage';
 import type { Recipe } from '@/lib/types';
@@ -34,7 +35,7 @@ export default function RecipeList() {
         <h1 class={styles.title}>Recipeet</h1>
         <button
           class={styles.settingsBtn}
-          onClick={() => navigate('/settings')}
+          onClick={() => navigate(paths.settings)}
           aria-label="Settings"
         >
           ⚙
@@ -61,7 +62,7 @@ export default function RecipeList() {
         {recipes.length === 0 ? (
           <div class={styles.empty}>
             <p>No recipes yet</p>
-            <button class={styles.cta} onClick={() => navigate('/import')}>
+            <button class={styles.cta} onClick={() => navigate(paths.import)}>
               + Add a Recipe
             </button>
           </div>
@@ -74,7 +75,7 @@ export default function RecipeList() {
             {filtered().map((r) => (
               <RecipeCard
                 recipe={r}
-                onClick={() => navigate(`/recipe/${r.id}`)}
+                onClick={() => navigate(paths.recipe(r.id))}
               />
             ))}
           </div>
@@ -84,7 +85,7 @@ export default function RecipeList() {
       {recipes.length > 0 && (
         <button
           class={styles.fab}
-          onClick={() => navigate('/import')}
+          onClick={() => navigate(paths.import)}
           aria-label="Add recipe"
         >
           +

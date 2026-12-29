@@ -1,4 +1,4 @@
-import { createStore, produce } from 'solid-js/store';
+import { createStore, flush } from 'solid-js';
 import { createSignal } from 'solid-js';
 import type { Recipe, RecipeContent, RecipeProgress, LLMSettings } from './types';
 import { DEFAULT_LLM_SETTINGS } from './types';
@@ -60,6 +60,7 @@ export const [settings, setInternalSettings] = createSignal<LLMSettings>(
 
 export function setSettings(s: LLMSettings) {
   setInternalSettings(s);
+  flush();
   persistSettings();
 }
 
@@ -76,9 +77,11 @@ export function persistSettings() {
 }
 
 export function addRecipe(recipe: Recipe) {
-  setRecipes(produce((arr) => { arr.unshift(recipe); }));
-  setProgress(produce((arr) => {
-    arr.unshift({
+  setRecipes((draft) => {
+    draft.unshift(recipe);
+  });
+  setProgress((draft) => {
+    draft.unshift({
       recipeId: recipe.id,
       currentServings: recipe.content.originalServings,
       checkedShoppingItems: [],
@@ -89,31 +92,34 @@ export function addRecipe(recipe: Recipe) {
       chatMessages: [],
       lastSentProgressSnapshot: null,
     });
-  }));
+  });
+  flush();
   persistRecipes();
   persistProgress();
 }
 
 export function updateRecipe(id: string, mutate: (r: Recipe) => void) {
-  setRecipes(produce((arr) => {
-    const idx = arr.findIndex((recipe) => recipe.id === id);
+  setRecipes((draft) => {
+    const idx = draft.findIndex((recipe) => recipe.id === id);
     if (idx !== -1) {
-      mutate(arr[idx]);
-      arr[idx].updatedAt = Date.now();
+      mutate(draft[idx]);
+      draft[idx].updatedAt = Date.now();
     }
-  }));
+  });
+  flush();
   persistRecipes();
 }
 
 export function removeRecipe(id: string) {
-  setRecipes(produce((r) => {
-    const idx = r.findIndex((recipe) => recipe.id === id);
-    if (idx !== -1) r.splice(idx, 1);
-  }));
-  setProgress(produce((p) => {
-    const idx = p.findIndex((prog) => prog.recipeId === id);
-    if (idx !== -1) p.splice(idx, 1);
-  }));
+  setRecipes((draft) => {
+    const idx = draft.findIndex((r) => r.id === id);
+    if (idx !== -1) draft.splice(idx, 1);
+  });
+  setProgress((draft) => {
+    const idx = draft.findIndex((prog) => prog.recipeId === id);
+    if (idx !== -1) draft.splice(idx, 1);
+  });
+  flush();
   persistRecipes();
   persistProgress();
 }
@@ -123,20 +129,24 @@ export function getProgress(recipeId: string): RecipeProgress | undefined {
 }
 
 export function updateProgress(recipeId: string, mutate: (p: RecipeProgress) => void) {
-  setProgress(
-    produce((arr) => {
-      const idx = arr.findIndex((x) => x.recipeId === recipeId);
-      if (idx !== -1) mutate(arr[idx]);
-    }),
-  );
+  setProgress((draft) => {
+    const idx = draft.findIndex((x) => x.recipeId === recipeId);
+    if (idx !== -1) mutate(draft[idx]);
+  });
+  flush();
   persistProgress();
 }
 
 export function clearAll() {
   localStorage.removeItem(RECIPES_KEY);
   localStorage.removeItem(PROGRESS_KEY);
-  setRecipes([]);
-  setProgress([]);
+  setRecipes((draft) => {
+    draft.length = 0;
+  });
+  setProgress((draft) => {
+    draft.length = 0;
+  });
+  flush();
   persistRecipes();
   persistProgress();
 }
