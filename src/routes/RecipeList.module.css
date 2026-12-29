@@ -278,6 +278,12 @@
   color: #1c4c37;
 }
 
+.ratingLine {
+  display: flex;
+  align-items: center;
+  margin-top: -2px;
+}
+
 .ingredients {
   display: block;
   max-width: 100%;

@@ -5,6 +5,7 @@ import { paths } from '@/lib/paths';
 import { recipes } from '@/lib/storage';
 import type { Recipe } from '@/lib/types';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
+import StarRating from '@/components/StarRating';
 import styles from './RecipeList.module.css';
 
 function SearchIcon() {
@@ -167,6 +168,13 @@ export default function RecipeList() {
                       >
                         <span class={styles.body}>
                           <span class={styles.rowTitle}>{recipe.content.title}</span>
+                          <Show when={recipe.rating}>
+                            {(rating) => (
+                              <span class={styles.ratingLine}>
+                                <StarRating value={rating()} size="sm" />
+                              </span>
+                            )}
+                          </Show>
                           <Show when={preview()}>
                             <span class={styles.ingredients}>{preview()}</span>
                           </Show>

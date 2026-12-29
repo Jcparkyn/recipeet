@@ -1,8 +1,15 @@
 import { createMemo, createSignal, onSettled, Show } from 'solid-js';
 import { useParams, useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
-import { recipes, getProgress, removeRecipe, updateRecipe, updateProgress } from '@/lib/storage';
-import type { Ingredient, Recipe } from '@/lib/types';
+import {
+  recipes,
+  getProgress,
+  removeRecipe,
+  updateRecipe,
+  updateRecipeAnnotation,
+  updateProgress,
+} from '@/lib/storage';
+import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
@@ -10,6 +17,7 @@ import ServingsScaler from '@/components/ServingsScaler';
 import VideoEmbed from '@/components/VideoEmbed';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import RecipeMenu from '@/components/RecipeMenu';
+import StarRating from '@/components/StarRating';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
 import { useWakeLock } from '@/lib/wakeLock';
 import styles from './RecipeDetail.module.css';
@@ -76,6 +84,45 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   const [editing, setEditing] = createSignal(false);
   const [editValue, setEditValue] = createSignal('');
   let titleInputRef!: HTMLInputElement;
+
+  const [notesDraft, setNotesDraft] = createSignal(recipe().notes ?? '');
+  const [editingNotes, setEditingNotes] = createSignal(false);
+  let notesInputRef!: HTMLTextAreaElement;
+
+  function setRating(rating: RecipeRating | undefined) {
+    updateRecipeAnnotation(recipe().id, (r) => {
+      if (rating === undefined) delete r.rating;
+      else r.rating = rating;
+    });
+  }
+
+  function startNotesEdit() {
+    setNotesDraft(recipe().notes ?? '');
+    setEditingNotes(true);
+    queueMicrotask(() => {
+      if (!notesInputRef) return;
+      notesInputRef.focus();
+      const end = notesInputRef.value.length;
+      notesInputRef.setSelectionRange(end, end);
+    });
+  }
+
+  function commitNotes() {
+    const trimmed = notesDraft().trim();
+    const next = trimmed || undefined;
+    setNotesDraft(trimmed);
+    setEditingNotes(false);
+    if (next === recipe().notes) return;
+    updateRecipeAnnotation(recipe().id, (r) => {
+      if (next === undefined) delete r.notes;
+      else r.notes = next;
+    });
+  }
+
+  function cancelNotes() {
+    setNotesDraft(recipe().notes ?? '');
+    setEditingNotes(false);
+  }
 
   function startEdit() {
     setEditValue(recipe().content.title);
@@ -272,6 +319,63 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
             </div>
           </div>
         </header>
+
+        <div class={styles.personal}>
+          <div class={styles.ratingRow}>
+            <span class={styles.metaLabel}>Rating</span>
+            <StarRating value={recipe().rating} onChange={setRating} />
+          </div>
+          <Show
+            when={editingNotes() || recipe().notes}
+            fallback={
+              <button type="button" class={styles.notesAdd} onClick={startNotesEdit}>
+                Add notes
+              </button>
+            }
+          >
+            <Show
+              when={editingNotes()}
+              fallback={
+                <div class={styles.notesRow}>
+                  <span class={styles.metaLabel}>Notes</span>
+                  <button
+                    type="button"
+                    class={styles.notesText}
+                    onClick={startNotesEdit}
+                    title="Edit notes"
+                  >
+                    {recipe().notes}
+                  </button>
+                </div>
+              }
+            >
+              <div class={styles.notesEdit}>
+                <label class={styles.metaLabel} for="recipe-user-notes">
+                  Notes
+                </label>
+                <textarea
+                  ref={(el) => { notesInputRef = el; }}
+                  id="recipe-user-notes"
+                  class={styles.notesInput}
+                  rows={3}
+                  placeholder="What worked, what you'd change next time…"
+                  value={notesDraft()}
+                  onInput={(e) => setNotesDraft(e.currentTarget.value)}
+                  onBlur={commitNotes}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelNotes();
+                    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+              </div>
+            </Show>
+          </Show>
+        </div>
 
         <Show when={recipe().content.videoUrl}>
           {(url) => (

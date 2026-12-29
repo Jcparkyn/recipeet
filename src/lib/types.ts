@@ -14,11 +14,15 @@ export interface Equipment {
   notes?: string;
 }
 
+export type RecipeRating = 1 | 2 | 3 | 4 | 5;
+
 export interface Recipe {
   id: string;
   content: RecipeContent;
   sourceUrl?: string;
   rawText?: string;
+  rating?: RecipeRating;
+  notes?: string;
   createdAt: number;
   updatedAt: number;
 }

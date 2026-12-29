@@ -211,6 +211,104 @@
   color: var(--accent);
 }
 
+.personal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ratingRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notesRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notesAdd {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #918d7e;
+  font-family: var(--ui);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.notesAdd:hover {
+  color: var(--accent);
+}
+
+.notesAdd:focus-visible,
+.notesText:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.notesText {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #4d594f;
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.notesText:hover {
+  color: var(--accent);
+}
+
+.notesEdit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notesInput {
+  width: 100%;
+  min-height: 58px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #ddd5c4;
+  border-radius: 3px;
+  outline: none;
+  background: #fbf8f1;
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+.notesInput:focus {
+  border-color: var(--accent);
+  background: #fffdf8;
+}
+
+.notesInput::placeholder {
+  font-style: italic;
+  color: #a29c8c;
+}
+
 .videoWrap {
   margin-top: 14px;
 }

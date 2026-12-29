@@ -110,6 +110,15 @@ export function updateRecipe(id: string, mutate: (r: Recipe) => void) {
   persistRecipes();
 }
 
+export function updateRecipeAnnotation(id: string, mutate: (r: Recipe) => void) {
+  setRecipes((draft) => {
+    const idx = draft.findIndex((recipe) => recipe.id === id);
+    if (idx !== -1) mutate(draft[idx]);
+  });
+  flush();
+  persistRecipes();
+}
+
 export function removeRecipe(id: string) {
   setRecipes((draft) => {
     const idx = draft.findIndex((r) => r.id === id);
