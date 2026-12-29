@@ -5,6 +5,7 @@ import { recipes, getProgress, removeRecipe, updateRecipe, updateProgress } from
 import type { Ingredient, Recipe } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
+import { formatMinutes, totalHandsOnTime } from '@/lib/time';
 import ServingsScaler from '@/components/ServingsScaler';
 import VideoEmbed from '@/components/VideoEmbed';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -21,6 +22,13 @@ interface GroupedIngredient {
   parts: number[];
   notes?: string;
   category?: string;
+}
+
+function formatRecipeDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export default function RecipeDetail() {
@@ -100,6 +108,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   const servings = () => progress()?.currentServings ?? recipe().content.originalServings;
 
   const equipment = () => recipe().content.equipment;
+  const handsOnTime = () => totalHandsOnTime(recipe().content);
 
   const hasProgress = createMemo(() => {
     const p = progress();
@@ -184,12 +193,17 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   const extras = (
     <>
       <Show when={hasProgress()}>
-        <button class={styles.btnReset} onClick={() => setShowReset(true)}>
+        <button class={styles.btnReset} type="button" onClick={() => setShowReset(true)}>
           Reset
         </button>
       </Show>
-      <button class={styles.btn} onClick={() => navigate(paths.cook(recipe().id))}>
-        Start Cooking
+      <button
+        class={styles.btn}
+        type="button"
+        onClick={() => navigate(paths.cook(recipe().id))}
+      >
+        <span>Start cooking</span>
+        <span class={styles.startArrow} aria-hidden="true">→</span>
       </button>
     </>
   );
@@ -201,11 +215,29 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
 
   return (
     <div class={styles.page}>
-      <header class={styles.header}>
-        <button class={styles.back} onClick={() => navigate(paths.home())} aria-label="Back">
-          ←
+      <div class={styles.topBar}>
+        <button
+          class={styles.back}
+          type="button"
+          onClick={() => navigate(paths.home())}
+          aria-label="Back to recipes"
+        >
+          <span class={styles.backArrow} aria-hidden="true">←</span>
+          Recipes
         </button>
-        <div class={styles.headerInfo}>
+        <span class={styles.wordmark}>Recipeet</span>
+        <button
+          class={styles.menuBtn}
+          type="button"
+          onClick={() => setShowMenu(true)}
+          aria-label="Recipe options"
+        >
+          ···
+        </button>
+      </div>
+
+      <main class={styles.main}>
+        <header class={styles.hero}>
           {editing() ? (
             <input
               ref={(el) => { titleInputRef = el; }}
@@ -219,39 +251,63 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           ) : (
             <h1 class={styles.title}>{recipe().content.title}</h1>
           )}
-          {recipe().sourceUrl && (
-            <a class={styles.source} href={recipe().sourceUrl} target="_blank" rel="noopener noreferrer">
-              {recipe().sourceUrl}
-            </a>
-          )}
-        </div>
-        <button class={styles.menuBtn} onClick={() => setShowMenu(true)} aria-label="Recipe options">
-          ⋯
-        </button>
-      </header>
+          <Show when={recipe().sourceUrl}>
+            {(url) => (
+              <a class={styles.source} href={url()} target="_blank" rel="noopener noreferrer">
+                {url()}
+              </a>
+            )}
+          </Show>
 
-      <main class={styles.main}>
+          <div class={styles.metaStrip}>
+            <div class={styles.metaItem}>
+              <span class={styles.metaLabel}>Hands-on</span>
+              <span class={[styles.metaValue, styles.metaAccent]}>
+                {handsOnTime() > 0 ? formatMinutes(handsOnTime()) : '—'}
+              </span>
+            </div>
+            <div class={styles.metaItem}>
+              <span class={styles.metaLabel}>Added</span>
+              <span class={styles.metaValue}>{formatRecipeDate(recipe().createdAt)}</span>
+            </div>
+          </div>
+        </header>
+
         <Show when={recipe().content.videoUrl}>
-          {(url) => <VideoEmbed url={url()} />}
+          {(url) => (
+            <div class={styles.videoWrap}>
+              <VideoEmbed url={url()} />
+            </div>
+          )}
         </Show>
 
         <ServingsScaler value={servings()} onChange={setServings} />
 
-        <section>
-          <h2 class={styles.sectionTitle}>
-            Ingredients ({recipe().content.ingredients.length})
-          </h2>
-
-          <div class={styles.progress}>
-            <span>
-              {checkedCount()} / {totalCount()} checked
+        <section class={styles.section} aria-labelledby="ingredients-title">
+          <div class={[styles.sectionHead, styles.sectionHeadIngredients]}>
+            <h2 id="ingredients-title" class={styles.sectionTitle}>Ingredients</h2>
+            <span class={styles.sectionCount}>
+              {String(recipe().content.ingredients.length).padStart(2, '0')} items
             </span>
-            <div class={styles.bar}>
+          </div>
+
+          <div class={styles.ingToolbar}>
+            <div
+              class={styles.bar}
+              role="progressbar"
+              aria-label="Ingredients checked"
+              aria-valuemin="0"
+              aria-valuemax={totalCount()}
+              aria-valuenow={checkedCount()}
+            >
               <div
                 class={styles.barFill}
                 style={{ width: `${totalCount() > 0 ? (checkedCount() / totalCount()) * 100 : 0}%` }}
               />
             </div>
+            <span class={styles.progressLabel}>
+              {checkedCount()} / {totalCount()} checked
+            </span>
           </div>
 
           {cats().map((cat) => {
@@ -260,17 +316,17 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
             );
             return (
               <div class={styles.category}>
-                <div
+                <button
                   class={styles.catHeader}
+                  type="button"
                   onClick={() => toggleCategory(cat.items)}
+                  aria-pressed={allChecked ? 'true' : 'false'}
                 >
-                  <span
-                    class={[styles.checkBtn, { [styles.checked]: allChecked }]}
-                  >
+                  <span class={[styles.checkBtn, { [styles.checked]: allChecked }]}>
                     {allChecked ? '✓' : ''}
                   </span>
-                  <h3 class={styles.catTitle}>{cat.category}</h3>
-                </div>
+                  <span class={styles.catTitle}>{cat.category}</span>
+                </button>
                 <ul class={styles.ingredientList}>
                   {cat.items.map((item) => {
                     const itemChecked = item.keys.every((key) => checked().has(key));
@@ -282,9 +338,12 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                       getToggledDisplay(qty(), item.unit, modeIdx(), item.name);
                     const hasToggle = () => toggled().totalModes > 1;
                     return (
-                      <li class={styles.ingredient}>
+                      <li
+                        class={[styles.ingredient, { [styles.ingDone]: itemChecked }]}
+                      >
                         <button
                           class={[styles.checkBtn, { [styles.checked]: itemChecked }]}
+                          type="button"
                           onClick={() => {
                             for (const key of item.keys) toggleItem(key);
                           }}
@@ -294,6 +353,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                         </button>
                         <button
                           class={styles.ingName}
+                          type="button"
                           onClick={() => {
                             for (const key of item.keys) toggleItem(key);
                           }}
@@ -339,6 +399,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                         <Show when={hasQty}>
                           <button
                             class={[styles.ingQty, { [styles.hasToggle]: hasToggle() }]}
+                            type="button"
                             onClick={() => {
                               if (hasToggle()) {
                                 updateProgress(recipe().id, (p) => {
@@ -371,19 +432,24 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           {(eq) => {
             const items = createMemo(eq);
             return (
-              <section>
-                <h2 class={styles.sectionTitle}>
-                  Equipment ({items().length})
-                </h2>
+              <section class={styles.section}>
+                <div class={styles.sectionHead}>
+                  <h2 class={styles.sectionTitle}>Equipment</h2>
+                  <span class={styles.sectionCount}>
+                    {String(items().length).padStart(2, '0')} items
+                  </span>
+                </div>
                 <ul class={styles.equipmentList}>
                   {items().map((item) => (
                     <li class={styles.equipmentItem}>
                       <span class={styles.equipmentName}>
                         {item.name}
                         {item.quantity && item.quantity > 1 && (
-                          <span class={styles.equipmentSize}> x{item.quantity}</span>
+                          <span class={styles.equipmentSize}> ×{item.quantity}</span>
                         )}
-                        {item.notes && <span class={styles.equipmentNotes}> — {item.notes}</span>}
+                        {item.notes && (
+                          <span class={styles.equipmentNotes}> — {item.notes}</span>
+                        )}
                       </span>
                     </li>
                   ))}
@@ -395,13 +461,14 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
 
         <Show when={recipe().content.leftovers}>
           {(text) => (
-            <section>
-              <h2 class={styles.sectionTitle}>Leftovers</h2>
+            <section class={styles.section}>
+              <div class={styles.sectionHead}>
+                <h2 class={styles.sectionTitle}>Leftovers</h2>
+              </div>
               <p class={styles.leftovers}>{text()}</p>
             </section>
           )}
         </Show>
-
       </main>
 
       {showMenu() && (
