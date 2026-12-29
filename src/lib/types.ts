@@ -100,6 +100,6 @@ export interface LLMSettings {
 export const DEFAULT_LLM_SETTINGS: LLMSettings = {
   apiKey: '',
   baseUrl: 'https://api.openai.com/v1',
-  model: 'gpt-5.6-luna',
+  model: 'gpt-6.1-terra',
   parseInstructions: '',
 };
