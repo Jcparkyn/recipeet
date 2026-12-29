@@ -1,4 +1,4 @@
-import { Agent, run, OpenAIProvider } from '@openai/agents';
+import { Agent, run, OpenAIProvider, user } from '@openai/agents';
 import OpenAI from 'openai';
 import { z } from 'zod';
 import type { RecipeContent, LLMSettings, InstructionSegment, Ingredient, Equipment } from './types';
@@ -9,13 +9,17 @@ export interface ParseResult {
   warnings?: string[];
 }
 
+export type ParseInput = string | { text?: string; image?: string };
+
 export interface RecipeParser {
-  parse(text: string, settings: LLMSettings, instructions?: string): Promise<ParseResult>;
+  parse(input: ParseInput, settings: LLMSettings, instructions?: string): Promise<ParseResult>;
 }
+
+const IMAGE_INPUT_TEXT = 'Extract the recipe shown in this photo.';
 
 const ING_MARKER = /\[\[ing:([a-z][a-z0-9-]*)\]\]/g;
 
-export const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text, extract structured recipe data.
+export const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text or a photo of a recipe (e.g. a cookbook page, handwritten card, or screenshot), extract structured recipe data.
 
 Structure:
 - Reorder sections so that long-running background tasks (e.g. preheating oven, bringing water to a boil, marinating) start BEFORE shorter prep sections like chopping and measuring. The goal is that by the time the food is ready to go in, the oven is already hot or the water is already boiling.
@@ -44,7 +48,7 @@ Notes:
 - Include any general notes about a step (tips, warnings, explanations) in the "notes" field. Omit or leave empty if there are no notable notes. This should NOT include a summary or duration/timing info, just extra useful details from the recipe.
 
 Header image:
-- Identify the recipe's main header/hero image URL from the original page content (the markdown may contain ![alt](url) references), usually a photo of the finished dish near the title at the top of the page. Include it in a "headerImage" field. Only use an image URL that appears in the source. Omit the field if no suitable image exists. Do not use logos, icons, ads, or author avatars.
+- Identify the recipe's main header/hero image URL from the original page content (the markdown may contain ![alt](url) references), usually a photo of the finished dish near the title at the top of the page. Include it in a "headerImage" field. Only use an image URL that appears in the source. Omit the field if no suitable image exists or if the source is a photo with no URLs. Do not use logos, icons, ads, or author avatars.
 
 Tags:
 - Assign 1-3 short lowercase tags describing the recipe's category or meal type in a "tags" array. Recipes can have multiple tags. Prefer common tags where they fit: "main", "dessert", "side", "soup", "salad", "breakfast", "snack", "drink". Only include tags that clearly apply. Omit the field if no tags apply.
@@ -131,7 +135,7 @@ export type RawRecipe = z.infer<typeof recipeOutputSchema>;
 export { recipeOutputSchema };
 
 export class OpenAIParser implements RecipeParser {
-  async parse(text: string, settings: LLMSettings, instructions?: string): Promise<ParseResult> {
+  async parse(input: ParseInput, settings: LLMSettings, instructions?: string): Promise<ParseResult> {
     const client = new OpenAI({
       apiKey: settings.apiKey,
       baseURL: settings.baseUrl,
@@ -147,7 +151,18 @@ export class OpenAIParser implements RecipeParser {
       outputType: recipeOutputSchema,
     });
 
-    const result = await run(agent, text);
+    const text = typeof input === 'string' ? input : input.text?.trim() ?? '';
+    const image = typeof input === 'string' ? undefined : input.image;
+    const runInput = image
+      ? [
+          user([
+            { type: 'input_text', text: text || IMAGE_INPUT_TEXT },
+            { type: 'input_image', image, detail: 'high' },
+          ]),
+        ]
+      : text;
+
+    const result = await run(agent, runInput);
 
     if (!result.finalOutput) {
       throw new Error('Empty response from LLM');

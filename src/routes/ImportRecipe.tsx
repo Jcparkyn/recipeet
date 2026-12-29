@@ -1,25 +1,31 @@
-import { createSignal } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import { createStore } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
 import { settings, addRecipe } from '@/lib/storage';
 import { runImport, type ImportRequest } from '@/lib/importRecipe';
+import { preparePhoto } from '@/lib/image';
 import type { Recipe } from '@/lib/types';
 import styles from './ImportRecipe.module.css';
 
 interface ImportState {
-  status: 'idle' | 'fetching' | 'parsing' | 'error';
+  status: 'idle' | 'preparing' | 'fetching' | 'parsing' | 'error';
   error: unknown;
   errorDismissed: boolean;
 }
 
+type Tab = 'url' | 'paste' | 'photo';
+
 export default function ImportRecipe() {
   const navigate = useNavigate();
 
-  const [tab, setTab] = createSignal<'paste' | 'url'>('url');
+  const [tab, setTab] = createSignal<Tab>('url');
   const [text, setText] = createSignal('');
   const [url, setUrl] = createSignal('');
   const [instructions, setInstructions] = createSignal('');
+  const [photo, setPhoto] = createSignal<string | null>(null);
+  let cameraInput: HTMLInputElement | undefined;
+  let galleryInput: HTMLInputElement | undefined;
 
   const [importState, setImportState] = createStore<ImportState>({
     status: 'idle',
@@ -57,19 +63,58 @@ export default function ImportRecipe() {
     }
   }
 
-  function handlePaste() {
-    const content = text().trim();
-    if (!content) return;
-    void handleImport({ type: 'paste', content });
+  function currentRequest(): ImportRequest | null {
+    const notes = instructions().trim() || undefined;
+
+    if (tab() === 'url') {
+      const u = url().trim();
+      return u ? { type: 'url', url: u, instructions: notes } : null;
+    }
+    if (tab() === 'paste') {
+      const content = text().trim();
+      return content ? { type: 'paste', content, instructions: notes } : null;
+    }
+    const p = photo();
+    return p ? { type: 'photo', image: p, instructions: notes } : null;
   }
 
-  function handleUrl() {
-    const u = url().trim();
-    if (!u) return;
-    void handleImport({ type: 'url', url: u, instructions: instructions().trim() || undefined });
+  function handleLoad() {
+    const request = currentRequest();
+    if (!request) return;
+    void handleImport(request);
   }
 
-  const loading = () => importState.status === 'fetching' || importState.status === 'parsing';
+  async function loadPhoto(file: File) {
+    setImportState((s) => {
+      s.status = 'preparing';
+      s.error = null;
+      s.errorDismissed = false;
+    });
+
+    try {
+      const prepared = await preparePhoto(file);
+      setPhoto(prepared);
+      setImportState((s) => { s.status = 'idle'; });
+    } catch (err) {
+      console.error('Photo preparation failed:', err);
+      setImportState((s) => {
+        s.status = 'error';
+        s.error = err;
+        s.errorDismissed = false;
+      });
+    }
+  }
+
+  function handleFileChange(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void loadPhoto(file);
+  }
+
+  const loading = () =>
+    importState.status === 'preparing' ||
+    importState.status === 'fetching' ||
+    importState.status === 'parsing';
 
   return (
     <div class={styles.page}>
@@ -94,11 +139,17 @@ export default function ImportRecipe() {
         >
           Paste Text
         </button>
+        <button
+          class={[styles.tab, { [styles.active]: tab() === 'photo' }]}
+          onClick={() => setTab('photo')}
+        >
+          Photo
+        </button>
       </div>
 
       <main class={styles.main}>
-        {tab() === 'url' ? (
-          <div class={styles.urlTab}>
+        <div class={styles.form}>
+          {tab() === 'url' ? (
             <input
               class={styles.urlInput}
               type="url"
@@ -106,19 +157,7 @@ export default function ImportRecipe() {
               value={url()}
               onInput={(e) => setUrl(e.currentTarget.value)}
             />
-            <textarea
-              class={styles.textarea}
-              rows={3}
-              placeholder="Optional: extra instructions for parsing this recipe (e.g. 'metric only', 'skip the blog story')"
-              value={instructions()}
-              onInput={(e) => setInstructions(e.currentTarget.value)}
-            />
-            <button class={styles.parseBtn} onClick={handleUrl} disabled={loading()}>
-              {loading() ? (importState.status === 'fetching' ? 'Fetching...' : 'Parsing...') : 'Load Recipe'}
-            </button>
-          </div>
-        ) : (
-          <div class={styles.pasteTab}>
+          ) : tab() === 'paste' ? (
             <textarea
               class={styles.textarea}
               placeholder="Paste your recipe here..."
@@ -126,11 +165,78 @@ export default function ImportRecipe() {
               onInput={(e) => setText(e.currentTarget.value)}
               rows={16}
             />
-            <button class={styles.parseBtn} onClick={handlePaste} disabled={loading()}>
-              {loading() ? 'Parsing...' : 'Parse Recipe'}
-            </button>
-          </div>
-        )}
+          ) : (
+            <div class={styles.photoTab}>
+              <input
+                ref={(el) => { cameraInput = el; }}
+                class={styles.fileInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handleFileChange(e.currentTarget)}
+              />
+              <input
+                ref={(el) => { galleryInput = el; }}
+                class={styles.fileInput}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e.currentTarget)}
+              />
+              <div class={styles.photoActions}>
+                <button
+                  type="button"
+                  class={styles.photoBtn}
+                  onClick={() => cameraInput?.click()}
+                  disabled={loading()}
+                >
+                  Take Photo
+                </button>
+                <button
+                  type="button"
+                  class={styles.photoBtn}
+                  onClick={() => galleryInput?.click()}
+                  disabled={loading()}
+                >
+                  Choose from Gallery
+                </button>
+              </div>
+              <Show when={photo()}>
+                {(p) => (
+                  <div class={styles.previewWrap}>
+                    <img
+                      class={styles.preview}
+                      src={p()}
+                      alt="Selected recipe photo preview"
+                    />
+                    <button
+                      type="button"
+                      class={styles.removeBtn}
+                      onClick={() => setPhoto(null)}
+                      disabled={loading()}
+                    >
+                      Remove photo
+                    </button>
+                  </div>
+                )}
+              </Show>
+            </div>
+          )}
+
+          <textarea
+            class={styles.textarea}
+            rows={3}
+            placeholder="Optional: extra instructions for parsing this recipe"
+            value={instructions()}
+            onInput={(e) => setInstructions(e.currentTarget.value)}
+          />
+          <button
+            class={styles.loadBtn}
+            onClick={handleLoad}
+            disabled={loading() || !currentRequest()}
+          >
+            {loading() ? 'Loading...' : 'Load Recipe'}
+          </button>
+        </div>
 
         {importState.error != null && !importState.errorDismissed && (
           <div class={styles.error}>
