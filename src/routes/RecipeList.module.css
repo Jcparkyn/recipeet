@@ -308,6 +308,21 @@
   transition: transform 0.2s;
 }
 
+.rowWithImage {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.thumb {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #e6dfd1;
+}
+
 .row:hover {
   padding-left: 10px;
   padding-right: 8px;

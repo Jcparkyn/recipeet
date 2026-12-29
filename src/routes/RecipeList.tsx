@@ -239,10 +239,23 @@ export default function RecipeList() {
                   return (
                     <li class={styles.listItem}>
                       <button
-                        class={styles.row}
+                        class={[
+                          styles.row,
+                          { [styles.rowWithImage]: Boolean(recipe.content.headerImage) },
+                        ]}
                         type="button"
                         onClick={() => navigate(paths.recipe(recipe.id))}
                       >
+                        <Show when={recipe.content.headerImage}>
+                          {(url) => (
+                            <img
+                              class={styles.thumb}
+                              src={url()}
+                              alt=""
+                              loading="lazy"
+                            />
+                          )}
+                        </Show>
                         <span class={styles.body}>
                           <span class={styles.rowTitle}>{recipe.content.title}</span>
                           <Show when={recipe.rating}>
