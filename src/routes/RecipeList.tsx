@@ -41,15 +41,13 @@ function formatRecipeDate(timestamp: number): string {
   });
 }
 
-function ingredientPreview(recipe: Recipe, count: number): string {
-  const names = recipe.content.ingredients.slice(0, count).map((ing) => ing.name);
-  const extra = recipe.content.ingredients.length - names.length;
-  return extra > 0 ? `${names.join(' · ')} · +${extra}` : names.join(' · ');
-}
+const TOP_TAG_COUNT = 5;
 
 export default function RecipeList() {
   const navigate = useNavigate();
   const [query, setQuery] = createSignal('');
+  const [selectedTags, setSelectedTags] = createSignal<string[]>([]);
+  const [showAllTags, setShowAllTags] = createSignal(false);
 
   const fuse = createMemo(
     () =>
@@ -63,16 +61,66 @@ export default function RecipeList() {
       }),
   );
 
+  const tagCounts = createMemo(() => {
+    const counts = new Map<string, number>();
+    for (const recipe of recipes) {
+      for (const tag of new Set(recipe.content.tags ?? [])) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
+  });
+
+  const allTags = createMemo(() => tagCounts().map(([tag]) => tag));
+
+  const visibleTags = createMemo(() => {
+    const tags = showAllTags()
+      ? allTags().slice()
+      : tagCounts().slice(0, TOP_TAG_COUNT).map(([tag]) => tag);
+    for (const tag of selectedTags()) {
+      if (!tags.includes(tag)) tags.push(tag);
+    }
+    return tags;
+  });
+
+  const hasMoreTags = createMemo(() => allTags().length > TOP_TAG_COUNT);
+
   const filtered = createMemo(() => {
     const q = query().trim();
-    if (!q) return recipes.slice();
-    return fuse().search(q).map((result) => result.item);
+    const selected = selectedTags();
+    const results = q ? fuse().search(q).map((result) => result.item) : recipes.slice();
+    if (selected.length === 0) return results;
+    return results.filter((recipe) => {
+      const tags = recipe.content.tags ?? [];
+      return selected.every((tag) => tags.includes(tag));
+    });
   });
+
+  function toggleTagFilter(tag: string) {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  }
 
   const time = (recipe: Recipe) => totalHandsOnTime(recipe.content);
   const trimmedQuery = () => query().trim();
   const totalLabel = () => String(recipes.length).padStart(2, '0');
   const entryCount = () => String(filtered().length).padStart(2, '0');
+  const listLabel = () => {
+    if (trimmedQuery()) return 'Search results';
+    if (selectedTags().length > 0) return 'Filtered recipes';
+    return 'All recipes';
+  };
+  const emptyText = () => {
+    const q = trimmedQuery();
+    const hasTags = selectedTags().length > 0;
+    if (q && hasTags) return `No recipes match “${q}” with the selected tags.`;
+    if (q) return `No recipes match “${q}”.`;
+    if (hasTags) return 'No recipes match the selected tags.';
+    return 'No recipes found.';
+  };
 
   return (
     <div class={styles.page}>
@@ -121,6 +169,35 @@ export default function RecipeList() {
               <PlusIcon />
             </button>
           </div>
+          <Show when={visibleTags().length > 0}>
+            <div class={styles.tagFilters} role="group" aria-label="Filter recipes by tag">
+              <For each={visibleTags()}>
+                {(tag) => {
+                  const active = () => selectedTags().includes(tag);
+                  return (
+                    <button
+                      class={[styles.tagFilter, { [styles.tagFilterActive]: active() }]}
+                      type="button"
+                      aria-pressed={active() ? 'true' : 'false'}
+                      onClick={() => toggleTagFilter(tag)}
+                    >
+                      {tag}
+                    </button>
+                  );
+                }}
+              </For>
+              <Show when={hasMoreTags()}>
+                <button
+                  class={styles.tagMore}
+                  type="button"
+                  aria-expanded={showAllTags() ? 'true' : 'false'}
+                  onClick={() => setShowAllTags((v) => !v)}
+                >
+                  {showAllTags() ? 'Less' : 'More tags'}
+                </button>
+              </Show>
+            </div>
+          </Show>
         </Show>
       </header>
 
@@ -144,12 +221,12 @@ export default function RecipeList() {
               <div class={styles.empty}>
                 <span class={styles.emptyRule} aria-hidden="true" />
                 <p class={styles.emptyTitle}>No entries found.</p>
-                <p class={styles.emptyText}>No recipes match “{trimmedQuery()}”.</p>
+                <p class={styles.emptyText}>{emptyText()}</p>
               </div>
             }
           >
             <div class={styles.listHead}>
-              <span>{trimmedQuery() ? 'Search results' : 'All recipes'}</span>
+              <span>{listLabel()}</span>
               <span>
                 {entryCount()} {filtered().length === 1 ? 'entry' : 'entries'}
               </span>
@@ -158,7 +235,7 @@ export default function RecipeList() {
             <ol class={styles.list}>
               <For each={filtered()}>
                 {(recipe) => {
-                  const preview = () => ingredientPreview(recipe, 2);
+                  const tags = () => recipe.content.tags ?? [];
                   return (
                     <li class={styles.listItem}>
                       <button
@@ -175,8 +252,12 @@ export default function RecipeList() {
                               </span>
                             )}
                           </Show>
-                          <Show when={preview()}>
-                            <span class={styles.ingredients}>{preview()}</span>
+                          <Show when={tags().length > 0}>
+                            <span class={styles.tags}>
+                              <For each={tags()}>
+                                {(tag) => <span class={styles.tag}>{tag}</span>}
+                              </For>
+                            </span>
                           </Show>
                         </span>
                         <span class={styles.meta}>

@@ -6,6 +6,8 @@
 }
 
 .star {
+  position: relative;
+  top: -2px;
   display: inline-block;
   padding: 0;
   border: none;

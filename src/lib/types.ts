@@ -6,6 +6,8 @@ export interface RecipeContent {
   equipment?: Equipment[];
   leftovers?: string;
   videoUrl?: string;
+  headerImage?: string;
+  tags?: string[];
 }
 
 export interface Equipment {

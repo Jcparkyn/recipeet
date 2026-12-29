@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { useParams, useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
 import {
@@ -13,6 +13,7 @@ import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
+import { normalizeTag } from '@/lib/tags';
 import ServingsScaler from '@/components/ServingsScaler';
 import VideoEmbed from '@/components/VideoEmbed';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -89,11 +90,54 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   const [editingNotes, setEditingNotes] = createSignal(false);
   let notesInputRef!: HTMLTextAreaElement;
 
+  const [addingTag, setAddingTag] = createSignal(false);
+  const [tagDraft, setTagDraft] = createSignal('');
+  let tagInputRef: HTMLInputElement | undefined;
+
+  const allTags = createMemo(() => {
+    const tags = new Set<string>();
+    for (const r of recipes) {
+      for (const tag of r.content.tags ?? []) tags.add(tag);
+    }
+    return [...tags].sort((a, b) => a.localeCompare(b));
+  });
+
   function setRating(rating: RecipeRating | undefined) {
     updateRecipeAnnotation(recipe().id, (r) => {
       if (rating === undefined) delete r.rating;
       else r.rating = rating;
     });
+  }
+
+  function updateTags(mutate: (tags: string[]) => string[]) {
+    updateRecipeAnnotation(recipe().id, (r) => {
+      const next = mutate([...(r.content.tags ?? [])]);
+      if (next.length > 0) r.content.tags = next;
+      else delete r.content.tags;
+    });
+  }
+
+  function startAddTag() {
+    setTagDraft('');
+    setAddingTag(true);
+    queueMicrotask(() => tagInputRef?.focus());
+  }
+
+  function commitTag() {
+    const tag = normalizeTag(tagDraft());
+    setAddingTag(false);
+    setTagDraft('');
+    if (!tag) return;
+    updateTags((tags) => (tags.includes(tag) ? tags : [...tags, tag]));
+  }
+
+  function cancelAddTag() {
+    setAddingTag(false);
+    setTagDraft('');
+  }
+
+  function removeTag(tag: string) {
+    updateTags((tags) => tags.filter((t) => t !== tag));
   }
 
   function startNotesEdit() {
@@ -284,6 +328,16 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
       </div>
 
       <main class={styles.main}>
+        <Show when={recipe().content.headerImage}>
+          {(url) => (
+            <img
+              class={styles.headerImage}
+              src={url()}
+              alt={recipe().content.title}
+              loading="lazy"
+            />
+          )}
+        </Show>
         <header class={styles.hero}>
           {editing() ? (
             <input
@@ -324,6 +378,68 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           <div class={styles.ratingRow}>
             <span class={styles.metaLabel}>Rating</span>
             <StarRating value={recipe().rating} onChange={setRating} />
+          </div>
+          <div class={styles.tagRow}>
+            <span class={styles.metaLabel}>Tags</span>
+            <div class={styles.tagList}>
+              <For each={recipe().content.tags ?? []}>
+                {(tag) => (
+                  <span class={styles.tagChip}>
+                    <span>{tag}</span>
+                    <button
+                      type="button"
+                      class={styles.tagRemove}
+                      onClick={() => removeTag(tag)}
+                      aria-label={`Remove tag ${tag}`}
+                    >
+                      <svg viewBox="0 0 10 10" aria-hidden="true">
+                        <path
+                          d="M2 2l6 6M8 2L2 8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.4"
+                          stroke-linecap="round"
+                        />
+                      </svg>
+                    </button>
+                  </span>
+                )}
+              </For>
+              <Show
+                when={addingTag()}
+                fallback={
+                  <button type="button" class={styles.tagAdd} onClick={startAddTag}>
+                    + Add tag
+                  </button>
+                }
+              >
+                <input
+                  ref={(el) => { tagInputRef = el; }}
+                  class={styles.tagInput}
+                  type="text"
+                  list="recipe-tag-suggestions"
+                  placeholder="e.g. dessert"
+                  aria-label="New tag"
+                  value={tagDraft()}
+                  onInput={(e) => setTagDraft(e.currentTarget.value)}
+                  onBlur={commitTag}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitTag();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelAddTag();
+                    }
+                  }}
+                />
+              </Show>
+              <datalist id="recipe-tag-suggestions">
+                <For each={allTags()}>
+                  {(tag) => <option value={tag} />}
+                </For>
+              </datalist>
+            </div>
           </div>
           <Show
             when={editingNotes() || recipe().notes}

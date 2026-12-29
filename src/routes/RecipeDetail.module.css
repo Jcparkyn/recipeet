@@ -56,7 +56,9 @@
 .ingName:focus-visible,
 .ingQty:focus-visible,
 .btn:focus-visible,
-.btnReset:focus-visible {
+.btnReset:focus-visible,
+.tagAdd:focus-visible,
+.tagRemove:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -110,6 +112,17 @@
 
 .main::-webkit-scrollbar {
   display: none;
+}
+
+.headerImage {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid #ddd6c6;
+  border-radius: 4px;
+  background: #e6dfd1;
 }
 
 .hero {
@@ -224,6 +237,114 @@
   gap: 8px;
 }
 
+.tagRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tagRow .metaLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-top: 0;
+  line-height: 1;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tagChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 4px 0 7px;
+  border: 1px solid #cfc6b4;
+  border-radius: 3px;
+  background: #f4efe3;
+  color: #3d4c41;
+  font-family: var(--ui);
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tagRemove {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: #918d7e;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.tagRemove svg {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+.tagRemove:hover {
+  background: #e2dac8;
+  color: var(--ink);
+}
+
+.tagAdd {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: #918d7e;
+  font-family: var(--ui);
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.tagAdd:hover {
+  color: var(--accent);
+}
+
+.tagInput {
+  width: 104px;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  outline: none;
+  background: #fffdf8;
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 0.66rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.tagInput::placeholder {
+  color: #a29c8c;
+}
+
 .notesRow {
   display: flex;
   align-items: baseline;
@@ -261,9 +382,11 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #4d594f;
+  color: #8b887a;
   font-family: var(--font-heading);
-  font-size: 0.9rem;
+  font-size: 0.76rem;
+  font-style: italic;
+  font-weight: 400;
   line-height: 1.45;
   text-align: left;
   white-space: pre-wrap;

@@ -2,6 +2,7 @@ import { Agent, run, OpenAIProvider } from '@openai/agents';
 import OpenAI from 'openai';
 import { z } from 'zod';
 import type { RecipeContent, LLMSettings, InstructionSegment, Ingredient, Equipment } from './types';
+import { normalizeTags } from './tags';
 
 export interface ParseResult {
   content: RecipeContent;
@@ -42,8 +43,14 @@ Timing:
 Notes:
 - Include any general notes about a step (tips, warnings, explanations) in the "notes" field. Omit or leave empty if there are no notable notes. This should NOT include a summary or duration/timing info, just extra useful details from the recipe.
 
+Header image:
+- Identify the recipe's main header/hero image URL from the original page content (the markdown may contain ![alt](url) references), usually a photo of the finished dish near the title at the top of the page. Include it in a "headerImage" field. Only use an image URL that appears in the source. Omit the field if no suitable image exists. Do not use logos, icons, ads, or author avatars.
+
+Tags:
+- Assign 1-3 short lowercase tags describing the recipe's category or meal type in a "tags" array. Recipes can have multiple tags. Prefer common tags where they fit: "main", "dessert", "side", "soup", "salad", "breakfast", "snack", "drink". Only include tags that clearly apply. Omit the field if no tags apply.
+
 Images:
-- Identify up to 2 relevant image URLs from the original page content (the markdown may contain ![alt](url) references) that illustrate each section. Include them in an "images" array on each section object. Only include images directly useful for understanding that specific section. Use an empty array if no relevant images exist.
+- Identify up to 2 relevant image URLs from the original page content (the markdown may contain ![alt](url) references) that illustrate each section. Include them in an "images" array on each section object. Only include images directly useful for understanding that specific section. Use an empty array if no relevant images exist. Do not repeat the header image in section images.
 
 Quantities:
 - Guess the number of servings based on quantities, if not specified explicitly in the recipe.
@@ -116,6 +123,8 @@ const recipeOutputSchema = z.object({
   equipment: z.array(equipmentSchema).optional(),
   leftovers: z.string().optional(),
   videoUrl: z.string().optional(),
+  headerImage: z.string().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 export type RawRecipe = z.infer<typeof recipeOutputSchema>;
@@ -154,6 +163,9 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
 
   const videoUrl = raw.videoUrl?.trim();
   const hasVideoUrl = videoUrl != null && /^https?:\/\//i.test(videoUrl);
+  const headerImage = raw.headerImage?.trim();
+  const hasHeaderImage = headerImage != null && /^https?:\/\//i.test(headerImage);
+  const tags = normalizeTags(raw.tags);
 
   const ingredients: Ingredient[] = raw.ingredients.map((ing) => ({
     key: ing.key,
@@ -194,7 +206,17 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
   sections.sort((a, b) => a.order - b.order);
 
   return {
-    content: { title: raw.title, originalServings: raw.originalServings ?? 1, ingredients, sections, equipment: equipment.length > 0 ? equipment : undefined, leftovers: raw.leftovers?.trim() || undefined, videoUrl: hasVideoUrl ? videoUrl : undefined },
+    content: {
+      title: raw.title,
+      originalServings: raw.originalServings ?? 1,
+      ingredients,
+      sections,
+      equipment: equipment.length > 0 ? equipment : undefined,
+      leftovers: raw.leftovers?.trim() || undefined,
+      videoUrl: hasVideoUrl ? videoUrl : undefined,
+      headerImage: hasHeaderImage ? headerImage : undefined,
+      tags,
+    },
     warnings: warnings.length > 0 ? warnings : undefined,
   };
 }
