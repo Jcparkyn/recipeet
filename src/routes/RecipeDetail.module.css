@@ -775,3 +775,59 @@
 .btnReset:hover {
   color: #16241d;
 }
+
+.importOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(22, 36, 29, 0.38);
+}
+
+.importDialog {
+  width: min(320px, 100%);
+  box-sizing: border-box;
+  padding: 22px 24px;
+  border: 1px solid #d9d1c0;
+  border-radius: 12px;
+  background: #fbf8f1;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+  color: var(--ink);
+  font-family: var(--font-heading);
+  text-align: center;
+}
+
+.importMessage {
+  margin: 0;
+  color: #4d594f;
+  font-size: 0.95rem;
+}
+
+.importError {
+  margin: 0 0 16px;
+  color: var(--danger-dark);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.importDismiss {
+  padding: 9px 22px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fbf8f1;
+  font-family: var(--ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.importDismiss:hover {
+  background: #256044;
+}

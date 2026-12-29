@@ -4,6 +4,8 @@ import styles from './RecipeMenu.module.css';
 interface Props {
   onEdit: () => void;
   onRename: () => void;
+  onReimportUrl?: () => void;
+  onReimportRawText?: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
@@ -20,6 +22,16 @@ export default function RecipeMenu(props: Props) {
           <button class={styles.option} onClick={props.onRename}>
             Rename Recipe
           </button>
+          {props.onReimportUrl && (
+            <button class={styles.option} onClick={props.onReimportUrl}>
+              Re-import from URL
+            </button>
+          )}
+          {props.onReimportRawText && (
+            <button class={styles.option} onClick={props.onReimportRawText}>
+              Re-import from Raw Text
+            </button>
+          )}
           <button class={styles.optionDanger} onClick={props.onDelete}>
             Delete Recipe
           </button>

@@ -1,14 +1,16 @@
-import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, reconcile, Show } from 'solid-js';
 import { useParams, useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
 import {
   recipes,
   getProgress,
   removeRecipe,
+  settings,
   updateRecipe,
   updateRecipeAnnotation,
   updateProgress,
 } from '@/lib/storage';
+import { runImport, type ImportRequest } from '@/lib/importRecipe';
 import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
@@ -68,6 +70,8 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   const [showMenu, setShowMenu] = createSignal(false);
   const [showDelete, setShowDelete] = createSignal(false);
   const [showReset, setShowReset] = createSignal(false);
+  const [reimportStage, setReimportStage] = createSignal<'fetching' | 'parsing' | null>(null);
+  const [reimportError, setReimportError] = createSignal<string | null>(null);
   const [expandedNotes, setExpandedNotes] = createSignal<Set<string>>(new Set());
 
   function toggleNotes(id: string) {
@@ -222,6 +226,39 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   function handleDelete() {
     setShowMenu(false);
     setShowDelete(true);
+  }
+
+  async function handleReimport(request: ImportRequest) {
+    setShowMenu(false);
+    setReimportError(null);
+    setReimportStage(request.type === 'url' ? 'fetching' : 'parsing');
+    try {
+      const imported = await runImport(request, settings(), setReimportStage);
+      updateRecipe(recipe().id, (r) => {
+        reconcile(imported.content, (item: { key?: string; id?: string }) => item.key ?? item.id)(
+          r.content,
+        );
+        if (imported.sourceUrl) r.sourceUrl = imported.sourceUrl;
+        r.rawText = imported.rawText;
+      });
+    } catch (err) {
+      console.error('Recipe re-import failed:', err);
+      setReimportError(err instanceof Error ? err.message : 'Failed to re-import recipe');
+    } finally {
+      setReimportStage(null);
+    }
+  }
+
+  function handleReimportUrl() {
+    const url = recipe().sourceUrl;
+    if (!url) return;
+    void handleReimport({ type: 'url', url });
+  }
+
+  function handleReimportRawText() {
+    const rawText = recipe().rawText;
+    if (!rawText?.trim()) return;
+    void handleReimport({ type: 'paste', content: rawText });
   }
 
   const grouped = createMemo(() =>
@@ -701,9 +738,38 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
             setShowMenu(false);
             startEdit();
           }}
+          onReimportUrl={recipe().sourceUrl ? handleReimportUrl : undefined}
+          onReimportRawText={recipe().rawText?.trim() ? handleReimportRawText : undefined}
           onDelete={handleDelete}
           onClose={() => setShowMenu(false)}
         />
+      )}
+
+      <Show when={reimportStage()}>
+        {(stage) => (
+          <div class={styles.importOverlay} role="alertdialog" aria-busy="true" aria-live="polite">
+            <div class={styles.importDialog}>
+              <p class={styles.importMessage}>
+                {stage() === 'fetching' ? 'Fetching recipe from URL…' : 'Re-importing recipe…'}
+              </p>
+            </div>
+          </div>
+        )}
+      </Show>
+
+      {reimportError() != null && (
+        <div class={styles.importOverlay} onClick={() => setReimportError(null)}>
+          <div class={styles.importDialog} onClick={(e) => e.stopPropagation()}>
+            <p class={styles.importError}>{reimportError()}</p>
+            <button
+              class={styles.importDismiss}
+              type="button"
+              onClick={() => setReimportError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
       )}
 
       {showDelete() && (

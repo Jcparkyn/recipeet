@@ -3,14 +3,9 @@ import { createStore } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
 import { settings, addRecipe } from '@/lib/storage';
-import { getParser } from '@/lib/parser';
-import { fetchUrlContent } from '@/lib/jina';
+import { runImport, type ImportRequest } from '@/lib/importRecipe';
 import type { Recipe } from '@/lib/types';
 import styles from './ImportRecipe.module.css';
-
-type ImportRequest =
-  | { type: 'paste'; content: string }
-  | { type: 'url'; url: string; instructions?: string };
 
 interface ImportState {
   status: 'idle' | 'fetching' | 'parsing' | 'error';
@@ -32,37 +27,26 @@ export default function ImportRecipe() {
     errorDismissed: false,
   });
 
-  async function runImport(req: ImportRequest) {
-    setImportState(() => ({ status: 'parsing', error: null, errorDismissed: false }));
+  async function handleImport(request: ImportRequest) {
+    setImportState(() => ({
+      status: request.type === 'url' ? 'fetching' : 'parsing',
+      error: null,
+      errorDismissed: false,
+    }));
 
     try {
-      let content: string;
-      let sourceUrl: string | undefined;
+      const imported = await runImport(request, settings(), (stage) => {
+        setImportState((s) => { s.status = stage; });
+      });
 
-      if (req.type === 'paste') {
-        content = req.content;
-      } else {
-        setImportState((s) => { s.status = 'fetching'; });
-        content = await fetchUrlContent(req.url);
-        sourceUrl = req.url;
-        setImportState((s) => { s.status = 'parsing'; });
-      }
-
-      const s = settings();
-      if (!s.apiKey) {
-        throw new Error('Please set your API key in Settings first');
-      }
-
-      const parser = getParser();
-      const parsed = await parser.parse(content, s, req.type === 'url' ? req.instructions : undefined);
-
+      const now = Date.now();
       const recipe: Recipe = {
-        id: String(Date.now()),
-        content: parsed.content,
-        sourceUrl,
-        rawText: content,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
+        id: String(now),
+        content: imported.content,
+        sourceUrl: imported.sourceUrl,
+        rawText: imported.rawText,
+        createdAt: now,
+        updatedAt: now,
       };
 
       addRecipe(recipe);
@@ -76,13 +60,13 @@ export default function ImportRecipe() {
   function handlePaste() {
     const content = text().trim();
     if (!content) return;
-    runImport({ type: 'paste', content });
+    void handleImport({ type: 'paste', content });
   }
 
   function handleUrl() {
     const u = url().trim();
     if (!u) return;
-    runImport({ type: 'url', url: u, instructions: instructions().trim() || undefined });
+    void handleImport({ type: 'url', url: u, instructions: instructions().trim() || undefined });
   }
 
   const loading = () => importState.status === 'fetching' || importState.status === 'parsing';
