@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { formatValidationIssues, recipeShapeSchema, validateRecipe } from './recipeSchema';
 import { transformRawRecipe, type RawRecipe } from './parser';
 
 function rawRecipe(overrides: Partial<RawRecipe> = {}): RawRecipe {
@@ -47,5 +48,70 @@ describe('transformRawRecipe', () => {
 
     expect(content.headerImage).toBeUndefined();
     expect(content.tags).toBeUndefined();
+  });
+});
+
+describe('validateRecipe', () => {
+  it('accepts a valid recipe', () => {
+    expect(validateRecipe(rawRecipe())).toEqual([]);
+  });
+
+  it('reports constraints with paths', () => {
+    const issues = validateRecipe(
+      rawRecipe({
+        title: '',
+        originalServings: 0,
+        ingredients: [{ key: 'Bad Key', name: '', unit: '' }],
+        sections: [
+          { title: '', order: 0, steps: [{ instruction: '', handsOnTime: -1 }] },
+        ],
+        equipment: [{ name: '', quantity: 0 }],
+      }),
+    );
+
+    expect(issues.map((issue) => issue.path.join('.'))).toEqual([
+      'title',
+      'originalServings',
+      'ingredients.0.key',
+      'ingredients.0.name',
+      'sections.0.title',
+      'sections.0.steps.0.instruction',
+      'sections.0.steps.0.handsOnTime',
+      'equipment.0.name',
+      'equipment.0.quantity',
+    ]);
+  });
+});
+
+describe('formatValidationIssues', () => {
+  it('formats Zod shape issue paths and messages', () => {
+    const parsed = recipeShapeSchema.safeParse({
+      title: 123,
+      ingredients: 'not-an-array',
+      sections: null,
+    });
+
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+
+    const formatted = formatValidationIssues(parsed.error, 'Recipe validation failed');
+
+    expect(formatted).toContain('Recipe validation failed:');
+    expect(formatted).toContain('- title:');
+    expect(formatted).toContain('- ingredients:');
+    expect(formatted).toContain('- sections:');
+  });
+
+  it('formats and truncates validation issues', () => {
+    const issues = Array.from({ length: 15 }, (_, index) => ({
+      path: ['items', index],
+      message: 'Bad',
+    }));
+
+    const formatted = formatValidationIssues(issues);
+
+    expect(formatted).toContain('- items.0: Bad');
+    expect(formatted).toContain('...and 3 more issues');
+    expect(formatted.split('\n')).toHaveLength(14);
   });
 });

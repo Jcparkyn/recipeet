@@ -1,8 +1,10 @@
-import { Agent, run, OpenAIProvider, user } from '@openai/agents';
-import OpenAI from 'openai';
-import { z } from 'zod';
+import { user } from '@openai/agents';
+import type { RawRecipe } from './recipeSchema';
+import { runRecipeAgent } from './recipeAgent';
 import type { RecipeContent, LLMSettings, InstructionSegment, Ingredient, Equipment } from './types';
 import { normalizeTags } from './tags';
+
+export type { RawRecipe };
 
 export interface ParseResult {
   content: RecipeContent;
@@ -81,7 +83,11 @@ Leftovers:
 Video:
 - If the recipe has a video (e.g. a YouTube or Vimeo link/embed in the markdown), include the full video URL in a "videoUrl" field exactly as it appears in the source. Only one video. If no video is present, omit the field.
 
-Return only valid JSON, no markdown fences, no extra text.`;
+Tools:
+- Call submit_recipe with the complete finished recipe. Do not return the recipe as plain text.
+- If submit_recipe reports validation errors, fix every issue and call submit_recipe again.
+- If the input does not contain enough information to populate the recipe (for example, the recipe content is missing or unreadable), or you otherwise cannot produce a valid recipe, call report_error with a concise, user-facing explanation instead of guessing or fabricating content.
+- Do not call submit_recipe when reporting an error.`;
 
 function buildInstructions(settings: LLMSettings, instructions?: string): string {
   const extras = [settings.parseInstructions, instructions].map((s) => s?.trim()).filter(Boolean);
@@ -89,68 +95,8 @@ function buildInstructions(settings: LLMSettings, instructions?: string): string
   return `${SYSTEM_PROMPT}\n\nAdditional instructions from the user:\n${extras.join('\n\n')}`;
 }
 
-const ingredientSchema = z.object({
-  key: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  name: z.string().min(1),
-  quantity: z.coerce.number().optional(),
-  unit: z.string(),
-  notes: z.string().optional(),
-  category: z.string().optional(),
-});
-
-const stepSchema = z.object({
-  label: z.string().optional(),
-  instruction: z.string().min(1),
-  notes: z.string().optional(),
-  handsOnTime: z.number().nonnegative().optional(),
-  waitTime: z.number().nonnegative().optional(),
-});
-
-const sectionSchema = z.object({
-  title: z.string().min(1),
-  order: z.number(),
-  images: z.array(z.string()).optional(),
-  steps: z.array(stepSchema).min(1),
-});
-
-const equipmentSchema = z.object({
-  name: z.string().min(1),
-  quantity: z.number().int().positive().optional(),
-  notes: z.string().optional(),
-});
-
-const recipeOutputSchema = z.object({
-  title: z.string().min(1),
-  originalServings: z.coerce.number().positive().optional(),
-  ingredients: z.array(ingredientSchema).min(1),
-  sections: z.array(sectionSchema).min(1),
-  equipment: z.array(equipmentSchema).optional(),
-  leftovers: z.string().optional(),
-  videoUrl: z.string().optional(),
-  headerImage: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-});
-
-export type RawRecipe = z.infer<typeof recipeOutputSchema>;
-export { recipeOutputSchema };
-
 export class OpenAIParser implements RecipeParser {
   async parse(input: ParseInput, settings: LLMSettings, instructions?: string): Promise<ParseResult> {
-    const client = new OpenAI({
-      apiKey: settings.apiKey,
-      baseURL: settings.baseUrl,
-      dangerouslyAllowBrowser: true,
-    });
-    const provider = new OpenAIProvider({ openAIClient: client });
-    const model = await provider.getModel(settings.model);
-
-    const agent = new Agent({
-      name: 'Recipe Parser',
-      instructions: buildInstructions(settings, instructions),
-      model,
-      outputType: recipeOutputSchema,
-    });
-
     const text = typeof input === 'string' ? input : input.text?.trim() ?? '';
     const image = typeof input === 'string' ? undefined : input.image;
     const runInput = image
@@ -162,13 +108,14 @@ export class OpenAIParser implements RecipeParser {
         ]
       : text;
 
-    const result = await run(agent, runInput);
+    const raw = await runRecipeAgent({
+      name: 'Recipe Parser',
+      instructions: buildInstructions(settings, instructions),
+      settings,
+      input: runInput,
+    });
 
-    if (!result.finalOutput) {
-      throw new Error('Empty response from LLM');
-    }
-
-    return validateAndTransform(result.finalOutput as RawRecipe);
+    return validateAndTransform(raw);
   }
 }
 

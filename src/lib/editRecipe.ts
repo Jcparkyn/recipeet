@@ -1,9 +1,8 @@
-import { Agent, run, OpenAIProvider } from '@openai/agents';
 import { tool } from '@openai/agents';
-import OpenAI from 'openai';
 import { z } from 'zod';
 import type { Recipe, RecipeContent, LLMSettings } from './types';
-import { getParser, recipeOutputSchema, transformRawRecipe, SYSTEM_PROMPT, type RawRecipe } from './parser';
+import { getParser, transformRawRecipe, SYSTEM_PROMPT } from './parser';
+import { runRecipeAgent } from './recipeAgent';
 import { fetchUrlContent } from './jina';
 
 const URL_REGEX = /https?:\/\/[^\s<>"']+/g;
@@ -35,8 +34,7 @@ INSTRUCTIONS:
 - Produce a complete, updated version of the recipe that satisfies the user's request.
 - Keep the structure, ingredient keys, steps, timings, and output format exactly as they are unless the request requires changing them.
 - Preserve the ingredient key convention and the [[ing:key]] markers used in step instructions.
-- If the user's request references URLs, use the fetch_recipe tool to read the recipes at those URLs and incorporate them as needed. Only fetch URLs that appear in the user's request.
-- Return only the recipe JSON, no extra text.`;
+- If the user's request references URLs, use the fetch_recipe tool to read the recipes at those URLs and incorporate them as needed. Only fetch URLs that appear in the user's request.`;
 }
 
 export async function editRecipe(
@@ -45,14 +43,6 @@ export async function editRecipe(
   settings: LLMSettings,
 ): Promise<RecipeContent> {
   const allowedUrls = new Set(extractUrls(prompt).map(normalizeUrl));
-
-  const client = new OpenAI({
-    apiKey: settings.apiKey,
-    baseURL: settings.baseUrl,
-    dangerouslyAllowBrowser: true,
-  });
-  const provider = new OpenAIProvider({ openAIClient: client });
-  const model = await provider.getModel(settings.model);
   const parser = getParser();
 
   let fetchesRemaining = 4;
@@ -81,19 +71,14 @@ export async function editRecipe(
     },
   });
 
-  const agent = new Agent({
+  const raw = await runRecipeAgent({
     name: 'Recipe Editor',
     instructions: buildEditInstructions(recipe),
-    model,
-    outputType: recipeOutputSchema,
-    tools: [fetchRecipeTool],
+    settings,
+    input: prompt,
+    extraTools: [fetchRecipeTool],
+    maxTurns: 12,
   });
 
-  const result = await run(agent, prompt);
-
-  if (!result.finalOutput) {
-    throw new Error('Empty response from LLM');
-  }
-
-  return transformRawRecipe(result.finalOutput as RawRecipe).content;
+  return transformRawRecipe(raw).content;
 }
