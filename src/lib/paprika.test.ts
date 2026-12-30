@@ -140,6 +140,63 @@ describe('parsePaprikaFile', () => {
     expect(recipe.rawText).toContain('![Cake](https://example.com/photo.jpg)');
   });
 
+  it('parses serving ranges and notes from Paprika data', async () => {
+    const data = gzipSync(
+      Buffer.from(
+        JSON.stringify({
+          name: 'Side Dish',
+          ingredients: 'Salt',
+          servings: '10-12 servings as side',
+          servings_min: 10,
+          servings_max: 12,
+        }),
+        'utf8',
+      ),
+    );
+    const [recipe] = await parsePaprikaFile(new Uint8Array(data));
+
+    expect(recipe.originalServings).toBe(10);
+    expect(recipe.servingsMax).toBe(12);
+    expect(recipe.servingsNote).toBe('as side');
+    expect(recipe.rawText).toContain('Servings: 10-12 servings as side');
+  });
+
+  it('parses a non-numeric serving unit as a note', async () => {
+    const data = gzipSync(
+      Buffer.from(
+        JSON.stringify({
+          name: 'Croquettes',
+          ingredients: 'Potato',
+          servings: '24 croquettes',
+        }),
+        'utf8',
+      ),
+    );
+    const [recipe] = await parsePaprikaFile(new Uint8Array(data));
+
+    expect(recipe.originalServings).toBe(24);
+    expect(recipe.servingsMax).toBeUndefined();
+    expect(recipe.servingsNote).toBe('croquettes');
+  });
+
+  it('parses a serving range from the servings text when numeric bounds are absent', async () => {
+    const data = gzipSync(
+      Buffer.from(
+        JSON.stringify({
+          name: 'Range',
+          ingredients: 'Salt',
+          servings: '4 to 6',
+        }),
+        'utf8',
+      ),
+    );
+    const [recipe] = await parsePaprikaFile(new Uint8Array(data));
+
+    expect(recipe.originalServings).toBe(4);
+    expect(recipe.servingsMax).toBe(6);
+    expect(recipe.servingsNote).toBeUndefined();
+  });
+
   it('parses a single gzipped .paprikarecipe file', async () => {
     const data = gzipSync(Buffer.from(JSON.stringify({ name: 'Single', ingredients: 'Salt' }), 'utf8'));
     const recipes = await parsePaprikaFile(new Uint8Array(data));
@@ -187,6 +244,27 @@ describe('paprikaRecipeToRecipe', () => {
       sections: [],
       headerImage: 'https://example.com/photo.jpg',
       tags: ['desserts', 'baking'],
+    });
+  });
+
+  it('preserves serving range and note when creating a lazy recipe', async () => {
+    const data = gzipSync(
+      Buffer.from(
+        JSON.stringify({
+          name: 'Side Dish',
+          ingredients: 'Salt',
+          servings: '10-12 as side',
+        }),
+        'utf8',
+      ),
+    );
+    const [parsed] = await parsePaprikaFile(new Uint8Array(data));
+    const recipe = paprikaRecipeToRecipe(parsed, 'recipe-2', 1234);
+
+    expect(recipe.content).toMatchObject({
+      originalServings: 10,
+      servingsMax: 12,
+      servingsNote: 'as side',
     });
   });
 });

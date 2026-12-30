@@ -33,6 +33,8 @@ const equipmentSchema = z.object({
 export const recipeShapeSchema = z.object({
   title: z.string(),
   originalServings: z.coerce.number().optional(),
+  servingsMax: z.coerce.number().optional(),
+  servingsNote: z.string().optional(),
   ingredients: z.array(ingredientSchema),
   sections: z.array(sectionSchema),
   equipment: z.array(equipmentSchema).optional(),
@@ -60,6 +62,22 @@ export function validateRecipe(recipe: RawRecipe): ValidationIssue[] {
     (!Number.isFinite(recipe.originalServings) || recipe.originalServings <= 0)
   ) {
     issues.push({ path: ['originalServings'], message: 'Original servings must be greater than 0' });
+  }
+  if (
+    recipe.servingsMax !== undefined &&
+    (!Number.isFinite(recipe.servingsMax) || recipe.servingsMax <= 0)
+  ) {
+    issues.push({ path: ['servingsMax'], message: 'Maximum servings must be greater than 0' });
+  } else if (
+    recipe.servingsMax !== undefined &&
+    recipe.originalServings !== undefined &&
+    Number.isFinite(recipe.originalServings) &&
+    recipe.servingsMax < recipe.originalServings
+  ) {
+    issues.push({
+      path: ['servingsMax'],
+      message: 'Maximum servings must be greater than or equal to original servings',
+    });
   }
   if (recipe.ingredients.length === 0) {
     issues.push({ path: ['ingredients'], message: 'At least one ingredient is required' });

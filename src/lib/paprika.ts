@@ -14,6 +14,7 @@ const paprikaRecipeSchema = z.object({
   image_url: z.string().nullable().optional(),
   servings: z.string().nullable().optional(),
   servings_min: z.number().nullable().optional(),
+  servings_max: z.number().nullable().optional(),
   prep_time: z.string().nullable().optional(),
   cook_time: z.string().nullable().optional(),
   total_time: z.string().nullable().optional(),
@@ -27,6 +28,8 @@ export interface ParsedPaprikaRecipe {
   title: string;
   rawText: string;
   originalServings: number;
+  servingsMax?: number;
+  servingsNote?: string;
   sourceUrl?: string;
   headerImage?: string;
   tags?: string[];
@@ -44,19 +47,77 @@ function cleanOptional(value: string | null | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-function parseServings(recipe: PaprikaRecipeJson): number {
-  const fromMin = recipe.servings_min;
-  if (typeof fromMin === 'number' && Number.isFinite(fromMin) && fromMin > 0) {
-    return fromMin;
-  }
+interface ParsedServings {
+  servings: number;
+  servingsMax?: number;
+  servingsNote?: string;
+}
 
-  const match = recipe.servings?.match(/\d+(?:\.\d+)?/);
+const SERVINGS_RANGE_REGEX = /(\d+(?:\.\d+)?)(?:\s*(?:[-–—]|\bto\b)\s*(\d+(?:\.\d+)?))?/i;
+const GENERIC_SERVINGS_TOKEN = /^(?:servings?|serves?|yields?|makes?|people|persons?|portions?|size)$/i;
+
+function parsePositiveNumber(value: number | null | undefined): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  return undefined;
+}
+
+function cleanServingsNote(text: string): string | undefined {
+  const tokens = text
+    .replace(/[()[\]{}:;,\-–—/.]+/g, ' ')
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+
+  while (tokens.length > 0 && GENERIC_SERVINGS_TOKEN.test(tokens[0])) tokens.shift();
+  while (tokens.length > 0 && GENERIC_SERVINGS_TOKEN.test(tokens[tokens.length - 1])) tokens.pop();
+
+  const note = tokens.join(' ').trim();
+  return note || undefined;
+}
+
+function parseServings(recipe: PaprikaRecipeJson): ParsedServings {
+  const servingsText = recipe.servings?.trim() ?? '';
+  const match = servingsText.match(SERVINGS_RANGE_REGEX);
+  let textMin: number | undefined;
+  let textMax: number | undefined;
+  let remainder = servingsText;
+
   if (match) {
-    const parsed = Number(match[0]);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    const first = Number(match[1]);
+    if (Number.isFinite(first) && first > 0) textMin = first;
+    if (match[2]) {
+      const second = Number(match[2]);
+      if (Number.isFinite(second) && second > 0) textMax = second;
+    }
+    const start = match.index ?? 0;
+    remainder = `${servingsText.slice(0, start)} ${servingsText.slice(start + match[0].length)}`;
   }
 
-  return 1;
+  const fieldMin = parsePositiveNumber(recipe.servings_min);
+  const fieldMax = parsePositiveNumber(recipe.servings_max);
+
+  let min = fieldMin ?? textMin;
+  let max = fieldMax ?? textMax;
+  if (min === undefined) {
+    min = max ?? 1;
+    max = undefined;
+  }
+  if (max !== undefined && max <= min) {
+    max = undefined;
+  }
+
+  return {
+    servings: min,
+    servingsMax: max,
+    servingsNote: cleanServingsNote(remainder),
+  };
+}
+
+function formatParsedServings(parsed: ParsedServings): string {
+  const range = parsed.servingsMax != null && parsed.servingsMax > parsed.servings
+    ? `${parsed.servings}-${parsed.servingsMax}`
+    : String(parsed.servings);
+  return parsed.servingsNote ? `${range} ${parsed.servingsNote}` : range;
 }
 
 function parseRating(rating: number | null | undefined): RecipeRating | undefined {
@@ -67,7 +128,7 @@ function parseRating(rating: number | null | undefined): RecipeRating | undefine
 function buildRawText(recipe: PaprikaRecipeJson, parsed: {
   sourceUrl?: string;
   headerImage?: string;
-  servings: number;
+  servings: ParsedServings;
   categories: string[];
 }): string {
   const title = recipe.name.trim();
@@ -83,8 +144,13 @@ function buildRawText(recipe: PaprikaRecipeJson, parsed: {
   } else if (source) {
     metadata.push(`Source: ${source}`);
   }
-  if (recipe.servings?.trim() || recipe.servings_min != null) {
-    metadata.push(`Servings: ${recipe.servings?.trim() || parsed.servings}`);
+  if (
+    recipe.servings?.trim() ||
+    recipe.servings_min != null ||
+    recipe.servings_max != null ||
+    parsed.servings.servingsNote
+  ) {
+    metadata.push(`Servings: ${recipe.servings?.trim() || formatParsedServings(parsed.servings)}`);
   }
   const prepTime = cleanOptional(recipe.prep_time);
   if (prepTime) metadata.push(`Prep time: ${prepTime}`);
@@ -123,14 +189,16 @@ function parsePaprikaRecipeJson(value: unknown): ParsedPaprikaRecipe {
   const headerImage = isHttpUrl(recipe.image_url) ? recipe.image_url.trim() : undefined;
   const categories = (recipe.categories ?? []).map((c) => c.trim()).filter(Boolean);
   const tags = normalizeTags(categories);
-  const servings = parseServings(recipe);
+  const parsedServings = parseServings(recipe);
   const rating = parseRating(recipe.rating);
-  const rawText = buildRawText(recipe, { sourceUrl, headerImage, servings, categories });
+  const rawText = buildRawText(recipe, { sourceUrl, headerImage, servings: parsedServings, categories });
 
   return {
     title: recipe.name.trim(),
     rawText,
-    originalServings: servings,
+    originalServings: parsedServings.servings,
+    servingsMax: parsedServings.servingsMax,
+    servingsNote: parsedServings.servingsNote,
     sourceUrl,
     headerImage,
     tags,
@@ -197,6 +265,8 @@ export function paprikaRecipeToRecipe(
   const content: RecipeContent = {
     title: recipe.title,
     originalServings: recipe.originalServings,
+    ...(recipe.servingsMax != null ? { servingsMax: recipe.servingsMax } : {}),
+    ...(recipe.servingsNote ? { servingsNote: recipe.servingsNote } : {}),
     ingredients: [],
     sections: [],
     headerImage: recipe.headerImage,

@@ -11,6 +11,7 @@ import {
   paprikaRecipeToRecipe,
   type ParsedPaprikaRecipe,
 } from '@/lib/paprika';
+import { formatServings } from '@/lib/servings';
 import type { Recipe } from '@/lib/types';
 import styles from './ImportRecipe.module.css';
 
@@ -430,9 +431,17 @@ export default function ImportRecipe() {
                                   disabled={loading()}
                                 />
                                 <span class={styles.paprikaItemTitle}>{entry.recipe.title}</span>
-                                <Show when={entry.recipe.originalServings > 1}>
+                                <Show
+                                  when={
+                                    entry.recipe.originalServings > 1 ||
+                                    entry.recipe.servingsMax != null
+                                  }
+                                >
                                   <span class={styles.paprikaItemMeta}>
-                                    {entry.recipe.originalServings} servings
+                                    {formatServings(
+                                      entry.recipe.originalServings,
+                                      entry.recipe.servingsMax,
+                                    )}
                                   </span>
                                 </Show>
                               </label>
@@ -451,9 +460,17 @@ export default function ImportRecipe() {
                             {(recipe) => (
                               <li class={styles.paprikaSavedItem}>
                                 <span class={styles.paprikaSavedTitle}>{recipe.title}</span>
-                                <Show when={recipe.originalServings > 1}>
+                                <Show
+                                  when={
+                                    recipe.originalServings > 1 ||
+                                    recipe.servingsMax != null
+                                  }
+                                >
                                   <span class={styles.paprikaItemMeta}>
-                                    {recipe.originalServings} servings
+                                    {formatServings(
+                                      recipe.originalServings,
+                                      recipe.servingsMax,
+                                    )}
                                   </span>
                                 </Show>
                               </li>

@@ -1,6 +1,8 @@
 export interface RecipeContent {
   title: string;
   originalServings: number;
+  servingsMax?: number;
+  servingsNote?: string;
   ingredients: Ingredient[];
   sections: Section[];
   equipment?: Equipment[];

@@ -59,7 +59,8 @@ Images:
 - Identify up to 2 relevant image URLs from the original page content (the markdown may contain ![alt](url) references) that illustrate each section. Include them in an "images" array on each section object. Only include images directly useful for understanding that specific section. Use an empty array if no relevant images exist. Do not repeat the header image in section images.
 
 Quantities:
-- Guess the number of servings based on quantities, if not specified explicitly in the recipe.
+- Extract the number of servings. If the recipe gives a range (e.g. "4-6 servings"), set "originalServings" to the lower bound and "servingsMax" to the upper bound. Otherwise set "originalServings" to the single value, or guess it based on quantities if not specified explicitly in the recipe. Only include "servingsMax" when there is a range.
+- If the recipe qualifies the servings with a note (e.g. "as side", "croquettes"), put that wording in "servingsNote". For example, "10-12 servings as side" becomes originalServings: 10, servingsMax: 12, servingsNote: "as side". Omit "servingsNote" when the servings are ordinary main servings.
 - Convert fractions to decimals (0.5 not 1/2).
 - Never use 0 as a quantity. If there's no quantity in the recipe, leave quantity null.
 - Do NOT convert units. Return units exactly as they appear in the source text, except for tablespoons and cups, which record the recipe's measurement standard directly: write "tbsp" as "tbsp_au" (tablespoon = 20 ml) or "tbsp_intl" (tablespoon = 15 ml), and "cup" as "cup_metric" (cup = 250 ml) or "cup_customary" (cup = 240 ml), per the standard determined below. Use only these unit strings: ml, l, g, kg, oz, lb, tsp, tbsp_au, tbsp_intl, floz, cup_metric, cup_customary, pint, quart, gallon. For items without a unit (e.g. eggs, cloves, pinches of salt), use an empty string "".
@@ -171,6 +172,8 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
     content: {
       title: raw.title,
       originalServings: raw.originalServings ?? 1,
+      servingsMax: raw.servingsMax,
+      servingsNote: raw.servingsNote?.trim() || undefined,
       ingredients,
       sections,
       equipment: equipment.length > 0 ? equipment : undefined,

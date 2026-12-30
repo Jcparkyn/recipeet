@@ -1,7 +1,10 @@
+import { formatServings } from '@/lib/servings';
 import styles from './ServingsScaler.module.css';
 
 interface Props {
   value: number;
+  max?: number;
+  note?: string;
   onChange: (n: number) => void;
 }
 
@@ -23,7 +26,7 @@ export default function ServingsScaler(props: Props) {
         −
       </button>
       <span class={styles.label}>
-        {props.value} servings
+        {formatServings(props.value, props.max, props.note)}
       </span>
       <button
         class={styles.btn}

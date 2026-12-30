@@ -49,6 +49,20 @@ describe('transformRawRecipe', () => {
     expect(content.headerImage).toBeUndefined();
     expect(content.tags).toBeUndefined();
   });
+
+  it('preserves serving range and trims serving note', () => {
+    const { content } = transformRawRecipe(
+      rawRecipe({
+        originalServings: 10,
+        servingsMax: 12,
+        servingsNote: ' as side ',
+      }),
+    );
+
+    expect(content.originalServings).toBe(10);
+    expect(content.servingsMax).toBe(12);
+    expect(content.servingsNote).toBe('as side');
+  });
 });
 
 describe('validateRecipe', () => {
@@ -61,6 +75,7 @@ describe('validateRecipe', () => {
       rawRecipe({
         title: '',
         originalServings: 0,
+        servingsMax: -1,
         ingredients: [{ key: 'Bad Key', name: '', unit: '' }],
         sections: [
           { title: '', order: 0, steps: [{ instruction: '', handsOnTime: -1 }] },
@@ -72,6 +87,7 @@ describe('validateRecipe', () => {
     expect(issues.map((issue) => issue.path.join('.'))).toEqual([
       'title',
       'originalServings',
+      'servingsMax',
       'ingredients.0.key',
       'ingredients.0.name',
       'sections.0.title',

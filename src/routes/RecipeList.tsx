@@ -5,6 +5,7 @@ import { paths } from '@/lib/paths';
 import { recipes } from '@/lib/storage';
 import type { Recipe } from '@/lib/types';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
+import { formatServings } from '@/lib/servings';
 import StarRating from '@/components/StarRating';
 import styles from './RecipeList.module.css';
 
@@ -291,7 +292,11 @@ export default function RecipeList() {
                               <span class={styles.time}>{formatMinutes(time(recipe))}</span>
                             </Show>
                             <span class={styles.servings}>
-                              {recipe.content.originalServings} servings
+                              {formatServings(
+                                recipe.content.originalServings,
+                                recipe.content.servingsMax,
+                                recipe.content.servingsNote,
+                              )}
                             </span>
                             <span class={styles.date}>{formatRecipeDate(recipe.createdAt)}</span>
                           </Show>

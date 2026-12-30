@@ -15,6 +15,7 @@ import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
+import { scaleServingsMax } from '@/lib/servings';
 import { normalizeTag, normalizeTags } from '@/lib/tags';
 import ServingsScaler from '@/components/ServingsScaler';
 import VideoEmbed from '@/components/VideoEmbed';
@@ -201,6 +202,11 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
 
   const progress = createMemo(() => getProgress(props.recipeId));
   const servings = () => progress()?.currentServings ?? recipe().content.originalServings;
+  const servingsMax = createMemo(() => {
+    const content = recipe().content;
+    if (content.servingsMax == null) return undefined;
+    return scaleServingsMax(content.servingsMax, content.originalServings, servings());
+  });
 
   const equipment = () => recipe().content.equipment;
   const handsOnTime = () => totalHandsOnTime(recipe().content);
@@ -592,7 +598,12 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
             )}
           </Show>
 
-          <ServingsScaler value={servings()} onChange={setServings} />
+          <ServingsScaler
+            value={servings()}
+            max={servingsMax()}
+            note={recipe().content.servingsNote}
+            onChange={setServings}
+          />
 
         <section class={styles.section} aria-labelledby="ingredients-title">
           <div class={[styles.sectionHead, styles.sectionHeadIngredients]}>

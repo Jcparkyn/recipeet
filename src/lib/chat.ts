@@ -3,6 +3,7 @@ import { tool } from '@openai/agents/realtime';
 import { z } from 'zod';
 import type { Recipe, RecipeProgress, ProgressSnapshot, Step } from './types';
 import { scaleQuantity, formatQuantity } from './scaling';
+import { scaleServingsMax } from './servings';
 
 export interface ChatTools {
   setStep: (stepId: string, checked: boolean) => string;
@@ -50,6 +51,14 @@ function buildSystemPrompt(recipe: Recipe, progress: RecipeProgress): string {
   const ctx = {
     title: recipe.content.title,
     servings: currentServings,
+    servingsMax: recipe.content.servingsMax != null
+      ? scaleServingsMax(
+          recipe.content.servingsMax,
+          recipe.content.originalServings,
+          currentServings,
+        )
+      : undefined,
+    servingsNote: recipe.content.servingsNote,
     originalServings: recipe.content.originalServings,
     sections: recipe.content.sections.map((s, i) => ({
       index: i,
