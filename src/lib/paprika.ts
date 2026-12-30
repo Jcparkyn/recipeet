@@ -214,3 +214,27 @@ export function paprikaRecipeToRecipe(
     updatedAt: now,
   };
 }
+
+function normalizeTitleForMatch(title: string): string {
+  return title.trim().toLowerCase();
+}
+
+function normalizeUrlForMatch(url: string | undefined): string | undefined {
+  const trimmed = url?.trim();
+  return trimmed ? trimmed.replace(/\/+$/, '') : undefined;
+}
+
+export function isDuplicatePaprikaRecipe(
+  recipe: Pick<ParsedPaprikaRecipe, 'title' | 'sourceUrl'>,
+  existingRecipes: readonly Recipe[],
+): boolean {
+  const title = normalizeTitleForMatch(recipe.title);
+  const url = normalizeUrlForMatch(recipe.sourceUrl);
+
+  return existingRecipes.some((existing) => {
+    if (normalizeTitleForMatch(existing.content.title) !== title) return false;
+    const existingUrl = normalizeUrlForMatch(existing.sourceUrl);
+    if (!url || !existingUrl) return true;
+    return url === existingUrl;
+  });
+}

@@ -1,11 +1,12 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, Show } from 'solid-js';
 import { createStore } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { paths } from '@/lib/paths';
-import { settings, addRecipe, addRecipes } from '@/lib/storage';
+import { settings, addRecipe, addRecipes, recipes } from '@/lib/storage';
 import { runImport, type ImportRequest } from '@/lib/importRecipe';
 import { preparePhoto } from '@/lib/image';
 import {
+  isDuplicatePaprikaRecipe,
   parsePaprikaFile,
   paprikaRecipeToRecipe,
   type ParsedPaprikaRecipe,
@@ -42,6 +43,32 @@ export default function ImportRecipe() {
     errorDismissed: false,
   });
 
+  const duplicatePaprika = createMemo(() => {
+    const parsed = paprikaRecipes();
+    const duplicates = new Set<number>();
+    if (!parsed) return duplicates;
+    parsed.forEach((recipe, index) => {
+      if (isDuplicatePaprikaRecipe(recipe, recipes)) duplicates.add(index);
+    });
+    return duplicates;
+  });
+
+  const selectablePaprika = createMemo(() => {
+    const parsed = paprikaRecipes();
+    if (!parsed) return [];
+    const duplicates = duplicatePaprika();
+    return parsed.flatMap((recipe, index) =>
+      duplicates.has(index) ? [] : [{ recipe, index }],
+    );
+  });
+
+  const savedPaprika = createMemo(() => {
+    const parsed = paprikaRecipes();
+    if (!parsed) return [];
+    const duplicates = duplicatePaprika();
+    return parsed.filter((_, index) => duplicates.has(index));
+  });
+
   async function handleImport(request: ImportRequest) {
     setImportState(() => ({
       status: request.type === 'url' ? 'fetching' : 'parsing',
@@ -76,7 +103,10 @@ export default function ImportRecipe() {
     const parsed = paprikaRecipes();
     if (!parsed) return;
     const selected = selectedPaprika();
-    const chosen = parsed.filter((_, index) => selected.has(index));
+    const duplicates = duplicatePaprika();
+    const chosen = parsed.filter(
+      (_, index) => selected.has(index) && !duplicates.has(index),
+    );
     if (chosen.length === 0) return;
 
     setImportState(() => ({
@@ -103,6 +133,7 @@ export default function ImportRecipe() {
   }
 
   function togglePaprikaRecipe(index: number) {
+    if (duplicatePaprika().has(index)) return;
     setSelectedPaprika((previous) => {
       const next = new Set(previous);
       if (next.has(index)) next.delete(index);
@@ -114,7 +145,10 @@ export default function ImportRecipe() {
   function selectAllPaprika() {
     const parsed = paprikaRecipes();
     if (!parsed) return;
-    setSelectedPaprika(new Set(parsed.map((_, index) => index)));
+    const duplicates = duplicatePaprika();
+    setSelectedPaprika(new Set(
+      parsed.flatMap((_, index) => duplicates.has(index) ? [] : [index]),
+    ));
   }
 
   function deselectAllPaprika() {
@@ -196,8 +230,15 @@ export default function ImportRecipe() {
 
     try {
       const parsed = await parsePaprikaFile(await file.arrayBuffer());
+      const duplicates = new Set(
+        parsed.flatMap((recipe, index) =>
+          isDuplicatePaprikaRecipe(recipe, recipes) ? [index] : [],
+        ),
+      );
       setPaprikaRecipes(parsed);
-      setSelectedPaprika(new Set(parsed.map((_, index) => index)));
+      setSelectedPaprika(new Set(
+        parsed.flatMap((_, index) => duplicates.has(index) ? [] : [index]),
+      ));
       setImportState((s) => { s.status = 'idle'; });
     } catch (err) {
       console.error('Paprika file read failed:', err);
@@ -346,18 +387,17 @@ export default function ImportRecipe() {
                 {(file) => <p class={styles.fileName}>{file().name}</p>}
               </Show>
               <Show when={paprikaRecipes()}>
-                {(recipes) => (
-                  <div class={styles.paprikaListWrap}>
-                    <div class={styles.paprikaListHeader}>
+                <div class={styles.paprikaListWrap}>
+                  <div class={styles.paprikaListHeader}>
                       <span>
-                        {selectedPaprika().size} of {recipes().length} selected
+                        {selectedPaprika().size} of {selectablePaprika().length} selected
                       </span>
                       <div class={styles.paprikaListActions}>
                         <button
                           type="button"
                           class={styles.paprikaActionBtn}
                           onClick={selectAllPaprika}
-                          disabled={loading()}
+                          disabled={loading() || selectablePaprika().length === 0}
                         >
                           Select all
                         </button>
@@ -365,16 +405,16 @@ export default function ImportRecipe() {
                           type="button"
                           class={styles.paprikaActionBtn}
                           onClick={deselectAllPaprika}
-                          disabled={loading()}
+                          disabled={loading() || selectedPaprika().size === 0}
                         >
                           Deselect all
                         </button>
                       </div>
                     </div>
                     <ul class={styles.paprikaList}>
-                      <For each={recipes()}>
-                        {(recipe, index) => {
-                          const checked = () => selectedPaprika().has(index());
+                      <For each={selectablePaprika()}>
+                        {(entry) => {
+                          const checked = () => selectedPaprika().has(entry.index);
                           return (
                             <li>
                               <label
@@ -386,13 +426,13 @@ export default function ImportRecipe() {
                                 <input
                                   type="checkbox"
                                   checked={checked()}
-                                  onChange={() => togglePaprikaRecipe(index())}
+                                  onChange={() => togglePaprikaRecipe(entry.index)}
                                   disabled={loading()}
                                 />
-                                <span class={styles.paprikaItemTitle}>{recipe.title}</span>
-                                <Show when={recipe.originalServings > 1}>
+                                <span class={styles.paprikaItemTitle}>{entry.recipe.title}</span>
+                                <Show when={entry.recipe.originalServings > 1}>
                                   <span class={styles.paprikaItemMeta}>
-                                    {recipe.originalServings} servings
+                                    {entry.recipe.originalServings} servings
                                   </span>
                                 </Show>
                               </label>
@@ -401,8 +441,28 @@ export default function ImportRecipe() {
                         }}
                       </For>
                     </ul>
-                  </div>
-                )}
+                    <Show when={savedPaprika().length > 0}>
+                      <details class={styles.paprikaSaved}>
+                        <summary class={styles.paprikaSavedSummary}>
+                          Already saved ({savedPaprika().length})
+                        </summary>
+                        <ul class={styles.paprikaSavedList}>
+                          <For each={savedPaprika()}>
+                            {(recipe) => (
+                              <li class={styles.paprikaSavedItem}>
+                                <span class={styles.paprikaSavedTitle}>{recipe.title}</span>
+                                <Show when={recipe.originalServings > 1}>
+                                  <span class={styles.paprikaItemMeta}>
+                                    {recipe.originalServings} servings
+                                  </span>
+                                </Show>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </details>
+                  </Show>
+                </div>
               </Show>
               <p class={styles.hint}>
                 Recipes are added with their original text. Open a recipe to load its

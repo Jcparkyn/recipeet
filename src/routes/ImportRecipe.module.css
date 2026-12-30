@@ -173,6 +173,46 @@
   white-space: nowrap;
 }
 
+.paprikaSaved {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.paprikaSavedSummary {
+  padding: 9px 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.paprikaSaved[open] .paprikaSavedSummary {
+  border-bottom: 1px solid var(--border);
+}
+
+.paprikaSavedList {
+  margin: 0;
+  padding: 6px 12px 8px;
+  list-style: none;
+}
+
+.paprikaSavedItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.paprikaSavedTitle {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .fileInput {
   display: none;
 }

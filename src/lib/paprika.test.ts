@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { gzipSync, deflateRawSync } from 'node:zlib';
-import { parsePaprikaFile, paprikaRecipeToRecipe } from './paprika';
+import {
+  isDuplicatePaprikaRecipe,
+  parsePaprikaFile,
+  paprikaRecipeToRecipe,
+} from './paprika';
+import type { Recipe } from './types';
 
 interface ZipFixtureEntry {
   name: string;
@@ -183,5 +188,79 @@ describe('paprikaRecipeToRecipe', () => {
       headerImage: 'https://example.com/photo.jpg',
       tags: ['desserts', 'baking'],
     });
+  });
+});
+
+function savedRecipe(title: string, sourceUrl?: string): Recipe {
+  return {
+    id: title,
+    content: {
+      title,
+      originalServings: 1,
+      ingredients: [],
+      sections: [],
+    },
+    sourceUrl,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
+
+describe('isDuplicatePaprikaRecipe', () => {
+  it('matches when both title and URL match', () => {
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake', sourceUrl: 'https://example.com/recipe' },
+        [savedRecipe('Cake', 'https://example.com/recipe')],
+      ),
+    ).toBe(true);
+  });
+
+  it('matches when a URL is missing from either recipe', () => {
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake' },
+        [savedRecipe('Cake', 'https://example.com/recipe')],
+      ),
+    ).toBe(true);
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake', sourceUrl: 'https://example.com/recipe' },
+        [savedRecipe('Cake')],
+      ),
+    ).toBe(true);
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake' },
+        [savedRecipe('Cake')],
+      ),
+    ).toBe(true);
+  });
+
+  it('does not match when titles match but URLs are both present and different', () => {
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake', sourceUrl: 'https://example.com/one' },
+        [savedRecipe('Cake', 'https://example.com/two')],
+      ),
+    ).toBe(false);
+  });
+
+  it('does not match when titles differ even if URLs match', () => {
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: 'Cake', sourceUrl: 'https://example.com/recipe' },
+        [savedRecipe('Other Cake', 'https://example.com/recipe')],
+      ),
+    ).toBe(false);
+  });
+
+  it('normalizes title case and trailing URL slashes', () => {
+    expect(
+      isDuplicatePaprikaRecipe(
+        { title: ' cake ', sourceUrl: 'https://example.com/recipe/' },
+        [savedRecipe('Cake', 'https://example.com/recipe')],
+      ),
+    ).toBe(true);
   });
 });
