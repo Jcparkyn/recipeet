@@ -68,10 +68,109 @@
   gap: 12px;
 }
 
-.photoTab {
+.photoTab,
+.paprikaTab {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.fileName {
+  margin: 0;
+  color: var(--fg);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.paprikaListWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paprikaListHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.paprikaListActions {
+  display: flex;
+  gap: 4px;
+}
+
+.paprikaActionBtn {
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.paprikaActionBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.paprikaList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden auto;
+  max-height: 40vh;
+}
+
+.paprikaList li:last-child .paprikaItem {
+  border-bottom: none;
+}
+
+.paprikaItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.paprikaItemSelected {
+  background: rgba(45, 106, 79, 0.06);
+}
+
+.paprikaItem input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.paprikaItemTitle {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.paprikaItemMeta {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .fileInput {

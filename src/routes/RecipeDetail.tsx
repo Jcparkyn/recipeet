@@ -15,7 +15,7 @@ import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
 import { scaleQuantity, formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
-import { normalizeTag } from '@/lib/tags';
+import { normalizeTag, normalizeTags } from '@/lib/tags';
 import ServingsScaler from '@/components/ServingsScaler';
 import VideoEmbed from '@/components/VideoEmbed';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -204,6 +204,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
 
   const equipment = () => recipe().content.equipment;
   const handsOnTime = () => totalHandsOnTime(recipe().content);
+  const isPending = () => recipe().needsParsing === true;
 
   const hasProgress = createMemo(() => {
     const p = progress();
@@ -233,13 +234,31 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
     setReimportError(null);
     setReimportStage(request.type === 'url' ? 'fetching' : 'parsing');
     try {
+      const previous = recipe();
+      const wasPending = previous.needsParsing === true;
+      const previousTitle = previous.content.title;
+      const previousHeaderImage = previous.content.headerImage;
+      const previousTags = [...(previous.content.tags ?? [])];
       const imported = await runImport(request, settings(), setReimportStage);
       updateRecipe(recipe().id, (r) => {
         reconcile(imported.content, (item: { key?: string; id?: string }) => item.key ?? item.id)(
           r.content,
         );
+        if (wasPending) {
+          r.content.title = previousTitle;
+          if (!r.content.headerImage && previousHeaderImage) {
+            r.content.headerImage = previousHeaderImage;
+          }
+          const mergedTags = normalizeTags([
+            ...previousTags,
+            ...(r.content.tags ?? []),
+          ]);
+          if (mergedTags) r.content.tags = mergedTags;
+          else delete r.content.tags;
+        }
         if (imported.sourceUrl) r.sourceUrl = imported.sourceUrl;
         r.rawText = imported.rawText;
+        delete r.needsParsing;
       });
     } catch (err) {
       console.error('Recipe re-import failed:', err);
@@ -247,6 +266,15 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
     } finally {
       setReimportStage(null);
     }
+  }
+
+  function handleLoadPendingRecipe() {
+    const rawText = recipe().rawText?.trim();
+    if (!rawText) {
+      setReimportError('This recipe has no text to load.');
+      return;
+    }
+    void handleReimport({ type: 'paste', content: rawText });
   }
 
   function handleReimportUrl() {
@@ -530,15 +558,41 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           </Show>
         </div>
 
-        <Show when={recipe().content.videoUrl}>
-          {(url) => (
-            <div class={styles.videoWrap}>
-              <VideoEmbed url={url()} />
+        <Show when={isPending()}>
+          <section class={styles.section} aria-labelledby="load-recipe-title">
+            <div class={styles.sectionHead}>
+              <h2 id="load-recipe-title" class={styles.sectionTitle}>Not loaded yet</h2>
             </div>
-          )}
+            <div class={styles.pendingCard}>
+              <p class={styles.pendingText}>
+                This recipe was imported from Paprika with its original text. Load it to extract
+                ingredients, steps, and timings.
+              </p>
+              <button
+                type="button"
+                class={styles.loadRecipeBtn}
+                onClick={handleLoadPendingRecipe}
+                disabled={reimportStage() !== null}
+              >
+                {reimportStage() !== null ? 'Loading…' : 'Load Recipe'}
+              </button>
+              <Show when={recipe().rawText?.trim()}>
+                {(raw) => <pre class={styles.rawText}>{raw()}</pre>}
+              </Show>
+            </div>
+          </section>
         </Show>
 
-        <ServingsScaler value={servings()} onChange={setServings} />
+        <Show when={!isPending()}>
+          <Show when={recipe().content.videoUrl}>
+            {(url) => (
+              <div class={styles.videoWrap}>
+                <VideoEmbed url={url()} />
+              </div>
+            )}
+          </Show>
+
+          <ServingsScaler value={servings()} onChange={setServings} />
 
         <section class={styles.section} aria-labelledby="ingredients-title">
           <div class={[styles.sectionHead, styles.sectionHeadIngredients]}>
@@ -716,15 +770,16 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           }}
         </Show>
 
-        <Show when={recipe().content.leftovers}>
-          {(text) => (
-            <section class={styles.section}>
-              <div class={styles.sectionHead}>
-                <h2 class={styles.sectionTitle}>Leftovers</h2>
-              </div>
-              <p class={styles.leftovers}>{text()}</p>
-            </section>
-          )}
+          <Show when={recipe().content.leftovers}>
+            {(text) => (
+              <section class={styles.section}>
+                <div class={styles.sectionHead}>
+                  <h2 class={styles.sectionTitle}>Leftovers</h2>
+                </div>
+                <p class={styles.leftovers}>{text()}</p>
+              </section>
+            )}
+          </Show>
         </Show>
       </main>
 
@@ -750,7 +805,11 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           <div class={styles.importOverlay} role="alertdialog" aria-busy="true" aria-live="polite">
             <div class={styles.importDialog}>
               <p class={styles.importMessage}>
-                {stage() === 'fetching' ? 'Fetching recipe from URL…' : 'Re-importing recipe…'}
+                {stage() === 'fetching'
+                  ? 'Fetching recipe from URL…'
+                  : isPending()
+                    ? 'Loading recipe…'
+                    : 'Re-importing recipe…'}
               </p>
             </div>
           </div>

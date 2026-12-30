@@ -76,26 +76,35 @@ export function persistSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings()));
 }
 
-export function addRecipe(recipe: Recipe) {
+function emptyProgress(recipe: Recipe): RecipeProgress {
+  return {
+    recipeId: recipe.id,
+    currentServings: recipe.content.originalServings,
+    checkedShoppingItems: [],
+    checkedSteps: [],
+    checkedIngredients: [],
+    ingredientUnitModes: {},
+    currentCookingSection: 0,
+    chatMessages: [],
+    lastSentProgressSnapshot: null,
+  };
+}
+
+export function addRecipes(newRecipes: Recipe[]) {
+  if (newRecipes.length === 0) return;
   setRecipes((draft) => {
-    draft.unshift(recipe);
+    draft.unshift(...newRecipes);
   });
   setProgress((draft) => {
-    draft.unshift({
-      recipeId: recipe.id,
-      currentServings: recipe.content.originalServings,
-      checkedShoppingItems: [],
-      checkedSteps: [],
-      checkedIngredients: [],
-      ingredientUnitModes: {},
-      currentCookingSection: 0,
-      chatMessages: [],
-      lastSentProgressSnapshot: null,
-    });
+    draft.unshift(...newRecipes.map(emptyProgress));
   });
   flush();
   persistRecipes();
   persistProgress();
+}
+
+export function addRecipe(recipe: Recipe) {
+  addRecipes([recipe]);
 }
 
 export function updateRecipe(id: string, mutate: (r: Recipe) => void) {

@@ -1,6 +1,7 @@
-import { createSignal, createContext, useContext, createMemo, type Accessor } from 'solid-js';
+import { createSignal, createContext, useContext, createMemo, Show, type Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useParams } from '@solidjs/router';
+import { recipes } from '@/lib/storage';
 import AiChat from './AiChat';
 import styles from './RecipeShell.module.css';
 
@@ -17,6 +18,9 @@ export function useAiChatBottomBar() {
 export default function RecipeShell(props: { children?: JSX.Element }) {
   const params = useParams();
   const recipeId = createMemo(() => params.id ?? '');
+  const isPending = createMemo(
+    () => recipes.find((recipe) => recipe.id === recipeId())?.needsParsing === true,
+  );
   const [extras, setExtras] = createSignal<JSX.Element | null>(null);
   const [isCookMode, setCookMode] = createSignal(false);
 
@@ -28,9 +32,11 @@ export default function RecipeShell(props: { children?: JSX.Element }) {
         <div class={styles.content}>
           {props.children}
         </div>
-        <AiChat recipeId={recipeId()} isCookMode={isCookMode()}>
-          {extras()}
-        </AiChat>
+        <Show when={!isPending()}>
+          <AiChat recipeId={recipeId()} isCookMode={isCookMode()}>
+            {extras()}
+          </AiChat>
+        </Show>
       </div>
     </AiChatBottomBarContext>
   );

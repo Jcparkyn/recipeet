@@ -25,6 +25,8 @@ export interface Recipe {
   rawText?: string;
   rating?: RecipeRating;
   notes?: string;
+  /** Imported lazily: only title and raw text are stored until the recipe is parsed. */
+  needsParsing?: boolean;
   createdAt: number;
   updatedAt: number;
 }

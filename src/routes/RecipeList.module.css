@@ -406,6 +406,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pending {
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #918d7e;
+}
+
 .servings {
   margin-top: 2px;
   font-family: var(--ui);

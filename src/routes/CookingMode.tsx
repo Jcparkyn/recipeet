@@ -17,11 +17,21 @@ export default function CookingMode() {
 
   return (
     <Show
-      when={recipe() && progress()}
+      when={recipe() && progress() && !recipe()?.needsParsing}
       fallback={
         <div class={styles.page}>
-          <p>Recipe not found</p>
-          <button onClick={() => navigate(paths.home())}>Go back</button>
+          <Show
+            when={recipe()?.needsParsing}
+            fallback={
+              <>
+                <p>Recipe not found</p>
+                <button onClick={() => navigate(paths.home())}>Go back</button>
+              </>
+            }
+          >
+            <p>This recipe hasn't been loaded yet.</p>
+            <button onClick={() => navigate(paths.recipe(recipeId()))}>Go to recipe</button>
+          </Show>
         </div>
       }
     >

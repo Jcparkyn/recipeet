@@ -17,6 +17,7 @@
     "@openai/agents": "^0.25.0",
     "@solidjs/router": "^2.0.1",
     "@solidjs/web": "^2.0.6",
+    "fflate": "^0.8.4",
     "fuse.js": "^7.5.0",
     "openai": "^7.82.1",
     "solid-js": "^2.0.6",

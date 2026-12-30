@@ -55,6 +55,7 @@ export default function RecipeList() {
         keys: [
           { name: 'content.title', weight: 2 },
           { name: 'content.ingredients.name', weight: 1 },
+          { name: 'rawText', weight: 0.5 },
         ],
         threshold: 0.4,
         ignoreLocation: true,
@@ -275,15 +276,25 @@ export default function RecipeList() {
                         </span>
                         <span class={styles.meta}>
                           <Show
-                            when={time(recipe) > 0}
-                            fallback={<span class={styles.time}>—</span>}
+                            when={!recipe.needsParsing}
+                            fallback={
+                              <>
+                                <span class={styles.pending}>Not loaded</span>
+                                <span class={styles.date}>{formatRecipeDate(recipe.createdAt)}</span>
+                              </>
+                            }
                           >
-                            <span class={styles.time}>{formatMinutes(time(recipe))}</span>
+                            <Show
+                              when={time(recipe) > 0}
+                              fallback={<span class={styles.time}>—</span>}
+                            >
+                              <span class={styles.time}>{formatMinutes(time(recipe))}</span>
+                            </Show>
+                            <span class={styles.servings}>
+                              {recipe.content.originalServings} servings
+                            </span>
+                            <span class={styles.date}>{formatRecipeDate(recipe.createdAt)}</span>
                           </Show>
-                          <span class={styles.servings}>
-                            {recipe.content.originalServings} servings
-                          </span>
-                          <span class={styles.date}>{formatRecipeDate(recipe.createdAt)}</span>
                         </span>
                       </button>
                     </li>
