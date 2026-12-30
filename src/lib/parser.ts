@@ -53,7 +53,7 @@ Header image:
 - Identify the recipe's main header/hero image URL from the original page content (the markdown may contain ![alt](url) references), usually a photo of the finished dish near the title at the top of the page. Include it in a "headerImage" field. Only use an image URL that appears in the source. Omit the field if no suitable image exists or if the source is a photo with no URLs. Do not use logos, icons, ads, or author avatars.
 
 Tags:
-- Assign 1-3 short lowercase tags describing the recipe's category or meal type in a "tags" array. Recipes can have multiple tags. Prefer common tags where they fit: "main", "dessert", "side", "soup", "salad", "breakfast", "snack", "drink". Only include tags that clearly apply. Omit the field if no tags apply.
+- Assign 1-3 short lowercase tags describing the recipe's category or meal type in a "tags" array. Recipes can have multiple tags. Use plural tag names where appropriate (e.g. "mains", "sides", "desserts", "soups", "breakfasts", "entrees"). Prefer common tags where they fit: "mains", "sides", "vegetarian", "baking", "bulk freeze", "chicken", "seafood", "desserts", "soups", "preserving", "beef", "entrees", "pork", "pressure cooker", "lamb", "breakfasts", "barbeque", "christmas". Only include tags that clearly apply. Omit the field if no tags apply.
 
 Images:
 - Identify up to 2 relevant image URLs from the original page content (the markdown may contain ![alt](url) references) that illustrate each section. Include them in an "images" array on each section object. Only include images directly useful for understanding that specific section. Use an empty array if no relevant images exist. Do not repeat the header image in section images.
