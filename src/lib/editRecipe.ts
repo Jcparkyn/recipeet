@@ -33,7 +33,7 @@ ${SYSTEM_PROMPT}
 INSTRUCTIONS:
 - Produce a complete, updated version of the recipe that satisfies the user's request.
 - Keep the structure, ingredient keys, steps, timings, and output format exactly as they are unless the request requires changing them.
-- Preserve the ingredient key convention and the [[ing:key]] markers used in step instructions.
+- Preserve the ingredient key convention and the [[ing:key|quantity|unit]] markers used in step instructions.
 - If the user's request references URLs, use the fetch_recipe tool to read the recipes at those URLs and incorporate them as needed. Only fetch URLs that appear in the user's request.`;
 }
 

@@ -1,8 +1,9 @@
 import { user } from '@openai/agents';
 import type { RawRecipe } from './recipeSchema';
 import { runRecipeAgent } from './recipeAgent';
-import type { RecipeContent, LLMSettings, InstructionSegment, Ingredient, Equipment } from './types';
+import type { RecipeContent, LLMSettings, InstructionSegment, Ingredient, IngredientSegment, Equipment } from './types';
 import { normalizeTags } from './tags';
+import { parseIngredientMarkerBody } from './ingredientMarkers';
 
 export type { RawRecipe };
 
@@ -19,27 +20,26 @@ export interface RecipeParser {
 
 const IMAGE_INPUT_TEXT = 'Extract the recipe shown in this photo.';
 
-const ING_MARKER = /\[\[ing:([a-z][a-z0-9-]*)\]\]/g;
-
 export const SYSTEM_PROMPT = `You are a recipe parser. Given unstructured recipe text or a photo of a recipe (e.g. a cookbook page, handwritten card, or screenshot), extract structured recipe data.
 
 Structure:
 - Reorder sections so that long-running background tasks (e.g. preheating oven, bringing water to a boil, marinating) start BEFORE shorter prep sections like chopping and measuring. The goal is that by the time the food is ready to go in, the oven is already hot or the water is already boiling.
 - Prep work (chopping, measuring, marinating) should still come before cooking sections that depend on them.
 - Time-sensitive prep (e.g. "cut meat before it goes in a hot pan") gets its own section BEFORE the cooking section that needs it.
-- Split into separate steps aggressively. A step may contain multiple ingredient actions (add, stir, mix, measure) but at most ONE timed cooking/waiting section. Whenever the source describes a cooking action (cook, simmer, fry, boil, bake, roast, sauté, rest, etc.) followed by another cooking action with different timing, split them into different steps. Example: "add [[ing:0]], cook for 2 min, add [[ing:1]], cook for 4 min" must be TWO steps — the first ending at "2 min", the second starting with "add [[ing:1]]". Conversely, "fry [[ing:0]] for 3 min, then set aside" is a single step because there is only one cooking section.
+- Split into separate steps aggressively. A step may contain multiple ingredient actions (add, stir, mix, measure) but at most ONE timed cooking/waiting section. Whenever the source describes a cooking action (cook, simmer, fry, boil, bake, roast, sauté, rest, etc.) followed by another cooking action with different timing, split them into different steps. Example: "add [[ing:first|1]], cook for 2 min, add [[ing:second|1]], cook for 4 min" must be TWO steps — the first ending at "2 min", the second starting with "add [[ing:second|1]]". Conversely, "fry [[ing:first|1]] for 3 min, then set aside" is a single step because there is only one cooking section.
 - Give each step a 1-2 word "label" that captures the essence of the step (e.g. "Prep veg", "Sauté", "Simmer", "Season", "Rest meat"). This is a short label, not a sentence.
 - As a rough guideline, sections should each have around 2-4 steps. More steps is okay if they're very short, and one step is okay if it's unrelated to nearby sections.
 - Recipe title should be in Title Case.
 
 Ingredients:
-- Every ingredient must have a "key" — a unique lowercase shortname using only a-z and hyphens (e.g. "chicken", "olive-oil", "salt"). Derive it from the ingredient name: take the most distinctive word(s), keep it short (1-3 words at most). Keys must be unique within the recipe.
-- Every step instruction must use [[ing:key]] markers where an ingredient is used, referencing the ingredient's key. Do NOT write the ingredient name or quantity in the instruction text — the [[ing:key]] marker replaces it entirely. Example: "Dice [[ing:onion]] into small cubes" not "Dice 2 onions into small cubes".
+- The "ingredients" list contains only key, name, notes, and category for each ingredient. Do NOT include quantity or unit fields in ingredient entries; amounts belong inline on each usage in the step instructions.
+- Every ingredient must have a "key" — a unique lowercase shortname using only a-z, numbers, and hyphens (e.g. "chicken", "olive-oil", "salt"). Derive it from the ingredient name: take the most distinctive word(s), keep it short (1-3 words at most). Keys must be unique within the recipe.
+- Every step instruction must use [[ing:...]] markers where an ingredient is used, referencing the ingredient's key. Do NOT write the ingredient name or quantity in the instruction text — the marker replaces it entirely. Include the quantity and unit inline in every usage marker using the format [[ing:key|quantity|unit]]. For a count without a unit use [[ing:key|quantity]]; when there is no quantity use [[ing:key]]. Examples: "Dice [[ing:onion|1]] into small cubes" (not "Dice 2 onions into small cubes"), "Heat [[ing:olive-oil|2|tbsp_au]] in a pan", "Season with [[ing:salt|0.5|tsp]]", "Finish with [[ing:salt]]".
 - Always write ingredient names in lowercase (e.g. "chicken breast", "thai basil").
 - Categorize each ingredient using standard AU grocery store aisle names, title-cased. Examples (not exhaustive): Produce, Dairy, Meat, Pantry, Spices, Bakery, Frozen. You don't have to follow the categories used in the original recipe, which might be a different system.
 - Non-urgent measuring (e.g. "add 1 tsp paprika to sauce") stays inline in the cooking step.
 - Extract preparation notes, substitutions, or special qualities from ingredient text (e.g. "cold, cubed", "peeled and diced", "or margarine"). Include in the "notes" field of each ingredient. Leave empty if none.
-- If an ingredient is used in multiple sections/steps, make multiple entries for that ingredient with the same name but distinct keys (e.g. "basil" and "basil-garnish", or more descriptive if helpful).
+- If the same ingredient is used in multiple sections/steps, reuse the same ingredient key and put that step's quantity/unit in each usage marker. Only create separate ingredient entries with distinct keys when the ingredient needs different notes or category (e.g. "basil" and "basil-garnish").
 - If the recipe contains "either/or" ingredients (e.g. chicken OR pork, parsley OR coriander), they must be put in a separate category heading, e.g. "Protein (choose 1)".
 - If an ingredient has already been cooked or combined in some way in a previous step (e.g. cooked chicken thighs, or a sauce that was already mixed), just refer to it by name rather than an ingredient reference. E.g "slice the cooked chicken thighs into 1cm strips".
 
@@ -62,11 +62,11 @@ Quantities:
 - Extract the number of servings. If the recipe gives a range (e.g. "4-6 servings"), set "originalServings" to the lower bound and "servingsMax" to the upper bound. Otherwise set "originalServings" to the single value, or guess it based on quantities if not specified explicitly in the recipe. Only include "servingsMax" when there is a range.
 - If the recipe qualifies the servings with a note (e.g. "as side", "croquettes"), put that wording in "servingsNote". For example, "10-12 servings as side" becomes originalServings: 10, servingsMax: 12, servingsNote: "as side". Omit "servingsNote" when the servings are ordinary main servings.
 - Convert fractions to decimals (0.5 not 1/2).
-- Never use 0 as a quantity. If there's no quantity in the recipe, leave quantity null.
-- Do NOT convert units. Return units exactly as they appear in the source text, except for tablespoons and cups, which record the recipe's measurement standard directly: write "tbsp" as "tbsp_au" (tablespoon = 20 ml) or "tbsp_intl" (tablespoon = 15 ml), and "cup" as "cup_metric" (cup = 250 ml) or "cup_customary" (cup = 240 ml), per the standard determined below. Use only these unit strings: ml, l, g, kg, oz, lb, tsp, tbsp_au, tbsp_intl, floz, cup_metric, cup_customary, pint, quart, gallon. For items without a unit (e.g. eggs, cloves, pinches of salt), use an empty string "".
-- If the source gives BOTH a mass and a volume for the same ingredient (e.g. "1 cup (140 g) flour"), prefer the mass: use the mass value and unit, and record the volume alternative in the "notes" field (e.g. "or 1 cup"). Only deviate if told otherwise (by user or recipe).
+- Never use 0 as a quantity. If there's no quantity in the recipe, omit quantity/unit from the usage marker (e.g. [[ing:salt]]).
+- Put quantity and unit in usage markers only. Do NOT convert units. Return units exactly as they appear in the source text, except for tablespoons and cups, which record the recipe's measurement standard directly: write "tbsp" as "tbsp_au" (tablespoon = 20 ml) or "tbsp_intl" (tablespoon = 15 ml), and "cup" as "cup_metric" (cup = 250 ml) or "cup_customary" (cup = 240 ml), per the standard determined below. Use only these unit strings: ml, l, g, kg, oz, lb, tsp, tbsp_au, tbsp_intl, floz, cup_metric, cup_customary, pint, quart, gallon. For items without a unit (e.g. eggs, cloves, pinches of salt), omit the unit field from the marker (e.g. [[ing:eggs|2]]).
+- If the source gives BOTH a mass and a volume for the same ingredient (e.g. "1 cup (140 g) flour"), prefer the mass: use the mass value and unit in the usage marker, and record the volume alternative in the "notes" field of the ingredient entry (e.g. "or 1 cup"). Only deviate if told otherwise (by user or recipe).
 - Always use Celsius for temperatures. If the source uses Fahrenheit, convert to Celsius. Ignore Fahrenheit values entirely.
-- Determine the recipe's measurement standards: tablespoons are "australian" (tablespoon = 20 ml) or "international" (tablespoon = 15 ml), and cups are "metric" (cup = 250 ml) or "customary" (cup = 240 ml). Assume "australian" and "metric" by default, unless the recipe explicitly states a different standard or the user's instructions say otherwise. Record each standard directly in the affected ingredients' unit strings ("tbsp_au", "tbsp_intl", "cup_metric", "cup_customary").
+- Determine the recipe's measurement standards: tablespoons are "australian" (tablespoon = 20 ml) or "international" (tablespoon = 15 ml), and cups are "metric" (cup = 250 ml) or "customary" (cup = 240 ml). Assume "australian" and "metric" by default, unless the recipe explicitly states a different standard or the user's instructions say otherwise. Record each standard directly in the affected usage markers' units ("tbsp_au", "tbsp_intl", "cup_metric", "cup_customary").
 
 Equipment:
 - Infer all equipment (vessels, cookware, appliances) that will be needed from reading the steps. Do NOT include hand tools (knives, spoons, spatulas, tongs, whisks, peelers, graters, scissors).
@@ -133,8 +133,6 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
   const ingredients: Ingredient[] = raw.ingredients.map((ing) => ({
     key: ing.key,
     name: ing.name,
-    quantity: (ing.quantity != null && ing.quantity > 0) ? ing.quantity : undefined,
-    unit: ing.unit || '',
     notes: ing.notes || undefined,
     category: ing.category || undefined,
   }));
@@ -146,7 +144,7 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
     images: (section.images || []).filter((u) => u.length > 0).slice(0, 2),
     steps: (section.steps || []).map((step) => {
       const instruction = step.instruction || '';
-      const segments = parseSegments(instruction, ingredients);
+      const segments = parseSegments(instruction, ingredients, warnings);
 
       return {
         id: String(nextId++),
@@ -189,28 +187,44 @@ function validateAndTransform(raw: RawRecipe): ParseResult {
 function parseSegments(
   instruction: string,
   ingredients: { key: string; name: string }[],
+  warnings: string[],
 ): InstructionSegment[] {
   const segments: InstructionSegment[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
-  ING_MARKER.lastIndex = 0;
-
+  const markerPattern = /\[\[ing:([^[\]]*)\]\]/g;
   const keyMap = new Map(ingredients.map((ing) => [ing.key, ing]));
 
-  while ((match = ING_MARKER.exec(instruction)) !== null) {
+  while ((match = markerPattern.exec(instruction)) !== null) {
+    const parsed = parseIngredientMarkerBody(match[1]);
+    if (!parsed.ok) {
+      warnings.push(`Invalid ingredient marker ${match[0]}: ${parsed.error}`);
+      continue;
+    }
+
+    const key = parsed.marker.key;
+    const ing = keyMap.get(key);
+    if (!ing) {
+      warnings.push(`Unknown ingredient key "${key}" in marker ${match[0]}`);
+      if (match.index > lastIndex) {
+        segments.push({ type: 'text', text: instruction.slice(lastIndex, match.index) });
+      }
+      segments.push({ type: 'text', text: `ingredient ${key}` });
+      lastIndex = match.index + match[0].length;
+      continue;
+    }
+
     if (match.index > lastIndex) {
       segments.push({ type: 'text', text: instruction.slice(lastIndex, match.index) });
     }
 
-    const key = match[1];
-    const ing = keyMap.get(key);
-
-    if (ing) {
-      segments.push({ type: 'ingredient', ingredientKey: ing.key });
-    } else {
-      segments.push({ type: 'text', text: `ingredient ${key}` });
-    }
-
+    const segment: IngredientSegment = {
+      type: 'ingredient',
+      ingredientKey: ing.key,
+      unit: parsed.marker.unit,
+    };
+    if (parsed.marker.quantity != null) segment.quantity = parsed.marker.quantity;
+    segments.push(segment);
     lastIndex = match.index + match[0].length;
   }
 

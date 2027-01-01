@@ -57,8 +57,6 @@ export interface RecipeProgress {
 export interface Ingredient {
   key: string;
   name: string;
-  quantity?: number;
-  unit: string;
   notes?: string;
   category?: string;
 }
@@ -91,6 +89,8 @@ export interface TextSegment {
 export interface IngredientSegment {
   type: 'ingredient';
   ingredientKey: string;
+  quantity?: number;
+  unit: string;
 }
 
 export type QuantityKind = 'gram' | 'ml' | 'count';

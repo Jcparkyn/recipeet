@@ -1,6 +1,6 @@
 import { createStore, flush } from 'solid-js';
 import { createSignal } from 'solid-js';
-import type { Recipe, RecipeContent, RecipeProgress, LLMSettings } from './types';
+import type { Recipe, RecipeProgress, LLMSettings } from './types';
 import { DEFAULT_LLM_SETTINGS } from './types';
 
 const RECIPES_KEY = 'recipeet:recipes';
@@ -23,31 +23,8 @@ function migrateProgress(p: RecipeProgress): RecipeProgress {
   return p;
 }
 
-interface LegacyMeasurementFields {
-  tbspType?: 'australian' | 'international';
-  cupType?: 'customary' | 'metric';
-}
-
-function migrateRecipe(r: Recipe): Recipe {
-  const c = r.content as RecipeContent & LegacyMeasurementFields;
-  if (!c.tbspType && !c.cupType) return r;
-  const { tbspType, cupType, ...rest } = c;
-  const content: RecipeContent = {
-    ...rest,
-    ingredients: rest.ingredients.map((ing) => ({
-      ...ing,
-      unit: ing.unit === 'tbsp'
-        ? tbspType === 'international' ? 'tbsp_intl' : 'tbsp_au'
-        : ing.unit === 'cup'
-          ? cupType === 'customary' ? 'cup_customary' : 'cup_metric'
-          : ing.unit,
-    })),
-  };
-  return { ...r, content };
-}
-
 export const [recipes, setRecipes] = createStore<Recipe[]>(
-  loadJson<Recipe[]>(RECIPES_KEY, []).map(migrateRecipe),
+  loadJson<Recipe[]>(RECIPES_KEY, []),
 );
 
 export const [progresses, setProgress] = createStore<RecipeProgress[]>(

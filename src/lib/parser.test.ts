@@ -6,7 +6,7 @@ function rawRecipe(overrides: Partial<RawRecipe> = {}): RawRecipe {
   return {
     title: 'Test Recipe',
     originalServings: 2,
-    ingredients: [{ key: 'salt', name: 'salt', unit: '' }],
+    ingredients: [{ key: 'salt', name: 'salt' }],
     sections: [
       {
         title: 'Prep',
@@ -63,6 +63,93 @@ describe('transformRawRecipe', () => {
     expect(content.servingsMax).toBe(12);
     expect(content.servingsNote).toBe('as side');
   });
+
+  it('stores quantity and unit on ingredient usage segments, not ingredient entries', () => {
+    const { content } = transformRawRecipe(
+      rawRecipe({
+        ingredients: [
+          { key: 'salt', name: 'salt', notes: 'fine', category: 'Spices' },
+          { key: 'olive-oil', name: 'olive oil' },
+          { key: 'eggs', name: 'eggs' },
+        ],
+        sections: [
+          {
+            title: 'Cook',
+            order: 0,
+            steps: [
+              {
+                instruction:
+                  'Drizzle [[ing:olive-oil|2|tbsp_au]], add [[ing:eggs|2]] and season with [[ing:salt]].',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(content.ingredients).toEqual([
+      { key: 'salt', name: 'salt', notes: 'fine', category: 'Spices' },
+      { key: 'olive-oil', name: 'olive oil', notes: undefined, category: undefined },
+      { key: 'eggs', name: 'eggs', notes: undefined, category: undefined },
+    ]);
+    expect(content.sections[0].steps[0].segments).toEqual([
+      { type: 'text', text: 'Drizzle ' },
+      { type: 'ingredient', ingredientKey: 'olive-oil', quantity: 2, unit: 'tbsp_au' },
+      { type: 'text', text: ', add ' },
+      { type: 'ingredient', ingredientKey: 'eggs', quantity: 2, unit: '' },
+      { type: 'text', text: ' and season with ' },
+      { type: 'ingredient', ingredientKey: 'salt', unit: '' },
+      { type: 'text', text: '.' },
+    ]);
+  });
+
+  it('supports different inline amounts for the same ingredient key', () => {
+    const { content } = transformRawRecipe(
+      rawRecipe({
+        ingredients: [{ key: 'salt', name: 'salt' }],
+        sections: [
+          {
+            title: 'Cook',
+            order: 0,
+            steps: [
+              { instruction: 'Season with [[ing:salt|0.5|tsp]].' },
+              { instruction: 'Finish with [[ing:salt|1|pinch]].' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(content.sections[0].steps[0].segments).toEqual([
+      { type: 'text', text: 'Season with ' },
+      { type: 'ingredient', ingredientKey: 'salt', quantity: 0.5, unit: 'tsp' },
+      { type: 'text', text: '.' },
+    ]);
+    expect(content.sections[0].steps[1].segments).toEqual([
+      { type: 'text', text: 'Finish with ' },
+      { type: 'ingredient', ingredientKey: 'salt', quantity: 1, unit: 'pinch' },
+      { type: 'text', text: '.' },
+    ]);
+  });
+
+  it('keeps malformed markers as text and reports a warning', () => {
+    const { content, warnings } = transformRawRecipe(
+      rawRecipe({
+        sections: [
+          {
+            title: 'Prep',
+            order: 0,
+            steps: [{ instruction: 'Add [[ing:salt|abc|tsp]] now.' }],
+          },
+        ],
+      }),
+    );
+
+    expect(content.sections[0].steps[0].segments).toEqual([
+      { type: 'text', text: 'Add [[ing:salt|abc|tsp]] now.' },
+    ]);
+    expect(warnings?.[0]).toContain('Invalid ingredient marker');
+  });
 });
 
 describe('validateRecipe', () => {
@@ -76,7 +163,7 @@ describe('validateRecipe', () => {
         title: '',
         originalServings: 0,
         servingsMax: -1,
-        ingredients: [{ key: 'Bad Key', name: '', unit: '' }],
+        ingredients: [{ key: 'Bad Key', name: '' }],
         sections: [
           { title: '', order: 0, steps: [{ instruction: '', handsOnTime: -1 }] },
         ],
@@ -96,6 +183,33 @@ describe('validateRecipe', () => {
       'equipment.0.name',
       'equipment.0.quantity',
     ]);
+  });
+
+  it('reports invalid and unknown ingredient usage markers', () => {
+    const issues = validateRecipe(
+      rawRecipe({
+        ingredients: [{ key: 'salt', name: 'salt' }],
+        sections: [
+          {
+            title: 'Prep',
+            order: 0,
+            steps: [
+              {
+                instruction:
+                  'Add [[ing:salt|abc|tsp]], [[ing:pepper|1|tsp]] and [[ing:salt|0.5|tsp]].',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(issues).toHaveLength(2);
+    expect(issues[0]).toMatchObject({
+      path: ['sections', 0, 'steps', 0, 'instruction'],
+    });
+    expect(issues[0].message).toContain('Invalid ingredient usage marker');
+    expect(issues[1].message).toContain('Unknown ingredient key "pepper"');
   });
 });
 

@@ -2,7 +2,8 @@ import { RealtimeAgent } from '@openai/agents/realtime';
 import { tool } from '@openai/agents/realtime';
 import { z } from 'zod';
 import type { Recipe, RecipeProgress, ProgressSnapshot, Step } from './types';
-import { scaleQuantity, formatQuantity } from './scaling';
+import { formatQuantity } from './scaling';
+import { formatStepText, groupIngredients } from './ingredients';
 import { scaleServingsMax } from './servings';
 
 export interface ChatTools {
@@ -66,21 +67,23 @@ function buildSystemPrompt(recipe: Recipe, progress: RecipeProgress): string {
       steps: s.steps.map((step) => ({
         id: step.id,
         label: step.label,
-        instruction: step.instruction,
+        instruction: formatStepText(recipe.content, step, currentServings),
         handsOnTime: step.handsOnTime,
         waitTime: step.waitTime,
       })),
     })),
-    ingredients: recipe.content.ingredients.map((i) => {
-      const scaled = scaleQuantity(i.quantity, recipe.content.originalServings, currentServings);
-      const display = scaled != null && i.unit ? `${formatQuantity(scaled)} ${i.unit}` : undefined;
-      return {
-        key: i.key,
-        name: i.name,
-        display,
-        category: i.category,
-      };
-    }),
+    ingredients: groupIngredients(
+      recipe.content,
+      currentServings,
+      recipe.content.originalServings,
+    ).map((ingredient) => ({
+      name: ingredient.name,
+      display:
+        ingredient.quantity != null
+          ? `${formatQuantity(ingredient.quantity)}${ingredient.unit ? ` ${ingredient.unit}` : ''}`
+          : undefined,
+      category: ingredient.category,
+    })),
   };
 
   const contextJson = JSON.stringify(ctx, null, 2);

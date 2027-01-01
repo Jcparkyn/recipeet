@@ -107,9 +107,9 @@ function CookingModeContent(props: { recipeId: string }) {
   }
 
   const ingredientLookup = createMemo(() => {
-    const map = new Map<string, { name: string; quantity?: number; unit: string }>();
+    const map = new Map<string, string>();
     for (const ing of recipe()?.content.ingredients ?? []) {
-      map.set(ing.key, { name: ing.name, quantity: ing.quantity, unit: ing.unit });
+      map.set(ing.key, ing.name);
     }
     return map;
   });
@@ -280,20 +280,22 @@ function CookingModeContent(props: { recipeId: string }) {
                               const isText = createMemo(() => seg.type === 'text');
                               const text = createMemo(() => seg.type === 'text' ? seg.text : '');
                               const modeKey = createMemo(() => seg.type === 'ingredient' ? seg.ingredientKey : '');
-                              const ing = createMemo(() =>
-                                seg.type === 'ingredient' ? ingredientLookup().get(seg.ingredientKey) : undefined,
+                              const ingName = createMemo(() =>
+                                seg.type === 'ingredient' ? ingredientLookup().get(seg.ingredientKey) ?? '' : '',
                               );
-                              const hasQty = createMemo(() => {
-                                const qty = ing()?.quantity;
-                                return qty != null && scaleQuantity(qty, originalServings(), targetServings()) != null;
+                              const segUnit = createMemo(() => seg.type === 'ingredient' ? seg.unit : '');
+                              const scaledQty = createMemo(() => {
+                                const qty = seg.type === 'ingredient' ? seg.quantity : undefined;
+                                return scaleQuantity(qty, originalServings(), targetServings());
                               });
+                              const hasQty = createMemo(() => scaledQty() != null);
                               const segQty = createMemo(() =>
-                                hasQty() ? toQuantity(ing()?.quantity, ing()?.unit ?? '') : undefined,
+                                hasQty() ? toQuantity(scaledQty(), segUnit()) : undefined,
                               );
                               const isChecked = createMemo(() => checkedIngredients().has(modeKey()));
                               const modeIdx = createMemo(() => progress()?.ingredientUnitModes[modeKey()] ?? 0);
                               const toggled = createMemo(() =>
-                                getToggledDisplay(segQty(), ing()?.unit ?? '', modeIdx(), ing()?.name),
+                                getToggledDisplay(segQty(), segUnit(), modeIdx(), ingName()),
                               );
                               const hasToggle = createMemo(() => toggled().totalModes > 1);
                               return (
@@ -322,7 +324,7 @@ function CookingModeContent(props: { recipeId: string }) {
                                       class={[styles.ingredientLink, { [styles.checked]: isChecked() }]}
                                        onClick={() => toggleIngredient(modeKey())}
                                     >
-                                      {ing()?.name ?? ''}
+                                      {ingName()}
                                     </span>
                                   </>
                                 </Show>

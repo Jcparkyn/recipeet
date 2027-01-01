@@ -1,10 +1,9 @@
 import { z } from 'zod';
+import { parseIngredientMarkerBody } from './ingredientMarkers';
 
 const ingredientSchema = z.object({
   key: z.string(),
   name: z.string(),
-  quantity: z.coerce.number().optional(),
-  unit: z.string(),
   notes: z.string().optional(),
   category: z.string().optional(),
 });
@@ -99,6 +98,8 @@ export function validateRecipe(recipe: RawRecipe): ValidationIssue[] {
     issues.push({ path: ['sections'], message: 'At least one section is required' });
   }
 
+  const ingredientKeys = new Set(recipe.ingredients.map((ingredient) => ingredient.key));
+
   recipe.sections.forEach((section, sectionIndex) => {
     if (section.title.length === 0) {
       issues.push({ path: ['sections', sectionIndex, 'title'], message: 'Section title must not be empty' });
@@ -111,6 +112,20 @@ export function validateRecipe(recipe: RawRecipe): ValidationIssue[] {
       const basePath = ['sections', sectionIndex, 'steps', stepIndex] as const;
       if (step.instruction.length === 0) {
         issues.push({ path: [...basePath, 'instruction'], message: 'Step instruction must not be empty' });
+      }
+      for (const match of step.instruction.matchAll(/\[\[ing:([^[\]]*)\]\]/g)) {
+        const parsed = parseIngredientMarkerBody(match[1]);
+        if (!parsed.ok) {
+          issues.push({
+            path: [...basePath, 'instruction'],
+            message: `Invalid ingredient usage marker "${match[0]}": ${parsed.error}`,
+          });
+        } else if (!ingredientKeys.has(parsed.marker.key)) {
+          issues.push({
+            path: [...basePath, 'instruction'],
+            message: `Unknown ingredient key "${parsed.marker.key}" in usage marker`,
+          });
+        }
       }
       for (const field of ['handsOnTime', 'waitTime'] as const) {
         const value = step[field];

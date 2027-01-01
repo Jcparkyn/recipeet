@@ -11,9 +11,10 @@ import {
   updateProgress,
 } from '@/lib/storage';
 import { runImport, type ImportRequest } from '@/lib/importRecipe';
-import type { Ingredient, Recipe, RecipeRating } from '@/lib/types';
-import { scaleQuantity, formatQuantity } from '@/lib/scaling';
+import type { Recipe, RecipeRating } from '@/lib/types';
+import { formatQuantity } from '@/lib/scaling';
 import { getToggledDisplay, toQuantity } from '@/lib/conversions';
+import { groupIngredients, type GroupedIngredient } from '@/lib/ingredients';
 import { formatMinutes, totalHandsOnTime } from '@/lib/time';
 import { scaleServingsMax } from '@/lib/servings';
 import { normalizeTag, normalizeTags } from '@/lib/tags';
@@ -25,16 +26,6 @@ import StarRating from '@/components/StarRating';
 import { useAiChatBottomBar } from '@/components/RecipeShell';
 import { useWakeLock } from '@/lib/wakeLock';
 import styles from './RecipeDetail.module.css';
-
-interface GroupedIngredient {
-  name: string;
-  unit: string;
-  quantity?: number;
-  keys: string[];
-  parts: number[];
-  notes?: string;
-  category?: string;
-}
 
 function formatRecipeDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString('en-US', {
@@ -296,7 +287,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   }
 
   const grouped = createMemo(() =>
-    groupIngredients(recipe().content.ingredients, servings(), recipe().content.originalServings),
+    groupIngredients(recipe().content, servings(), recipe().content.originalServings),
   );
   const allKeys = () => recipe().content.ingredients.map((i) => i.key);
   const checked = () => new Set(progress()?.checkedShoppingItems ?? []);
@@ -312,15 +303,13 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
   }
 
   function toggleCategory(ingredients: GroupedIngredient[]) {
-    const allChecked = ingredients.every((g) => g.keys.every((key) => checked().has(key)));
+    const allChecked = ingredients.every((g) => checked().has(g.key));
     const include = !allChecked;
     updateProgress(recipe().id, (p) => {
       for (const ing of ingredients) {
-        for (const key of ing.keys) {
-          const idx = p.checkedShoppingItems.indexOf(key);
-          if (include && idx === -1) p.checkedShoppingItems.push(key);
-          else if (!include && idx !== -1) p.checkedShoppingItems.splice(idx, 1);
-        }
+        const idx = p.checkedShoppingItems.indexOf(ing.key);
+        if (include && idx === -1) p.checkedShoppingItems.push(ing.key);
+        else if (!include && idx !== -1) p.checkedShoppingItems.splice(idx, 1);
       }
     });
   }
@@ -633,9 +622,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
           </div>
 
           {cats().map((cat) => {
-            const allChecked = cat.items.every((item) =>
-              item.keys.every((key) => checked().has(key)),
-            );
+            const allChecked = cat.items.every((item) => checked().has(item.key));
             return (
               <div class={styles.category}>
                 <button
@@ -651,8 +638,8 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                 </button>
                 <ul class={styles.ingredientList}>
                   {cat.items.map((item) => {
-                    const itemChecked = item.keys.every((key) => checked().has(key));
-                    const firstKey = item.keys[0];
+                    const itemChecked = checked().has(item.key);
+                    const firstKey = item.key;
                     const hasQty = item.quantity != null;
                     const qty = () => hasQty ? toQuantity(item.quantity, item.unit) : undefined;
                     const modeIdx = () => progress()?.ingredientUnitModes[firstKey] ?? 0;
@@ -666,9 +653,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                         <button
                           class={[styles.checkBtn, { [styles.checked]: itemChecked }]}
                           type="button"
-                          onClick={() => {
-                            for (const key of item.keys) toggleItem(key);
-                          }}
+                          onClick={() => toggleItem(item.key)}
                           aria-label={item.name}
                         >
                           {itemChecked ? '✓' : ''}
@@ -676,9 +661,7 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
                         <button
                           class={styles.ingName}
                           type="button"
-                          onClick={() => {
-                            for (const key of item.keys) toggleItem(key);
-                          }}
+                          onClick={() => toggleItem(item.key)}
                         >
                           {item.name}
                           {item.notes && item.notes.length < 50 && (
@@ -876,41 +859,4 @@ function RecipeDetailContent(props: { recipe: Recipe; recipeId: string }) {
       )}
     </div>
   );
-}
-
-function groupIngredients(
-  ingredients: Ingredient[],
-  targetServings: number,
-  originalServings: number,
-): GroupedIngredient[] {
-  const map = new Map<string, GroupedIngredient>();
-  for (const ing of ingredients) {
-    const key = `${ing.name.toLowerCase().trim()}|${ing.unit.toLowerCase().trim()}`;
-    const scaled = scaleQuantity(
-      ing.quantity,
-      originalServings,
-      targetServings,
-    );
-    const existing = map.get(key);
-    if (existing) {
-      if (existing.quantity != null && scaled != null) {
-        existing.quantity += scaled;
-      } else {
-        existing.quantity = existing.quantity ?? scaled;
-      }
-      if (scaled != null) existing.parts.push(scaled);
-      existing.keys.push(ing.key);
-    } else {
-      map.set(key, {
-        name: ing.name,
-        unit: ing.unit,
-        quantity: scaled,
-        keys: [ing.key],
-        parts: scaled != null ? [scaled] : [],
-        notes: ing.notes,
-        category: ing.category,
-      });
-    }
-  }
-  return [...map.values()];
 }
